@@ -7,6 +7,11 @@
   <meta name="description" content="Confessor Co PS1 desert game demo. Static preview only.">
   <title>Confessor Co Game Demo</title>
   <style>
+    html, body { margin: 0; min-height: 100%; background: #0c0a12; color: #f5e6c8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    /* Ensure [hidden] wins over game layout display:flex !important */
+    [hidden]{display:none!important}
+    .ccps1-game[hidden]{display:none!important;pointer-events:none!important;visibility:hidden!important}
     /* Minimal select styles expected by the game overlay host */
     .ccps1 { position: relative; min-height: 100dvh; }
     .ccps1-desert {
@@ -45,6 +50,13 @@
       position: relative; z-index: 2; text-align: center; color: #cbb89a;
       font-size: 11px; padding: 0 16px 20px; line-height: 1.45;
     }
+    .ccps1-play {
+      appearance: none; margin-top: 10px; cursor: pointer;
+      border: 2px solid #f2d56b; background: #f2d56b; color: #1a100c;
+      font: inherit; font-size: 12px; letter-spacing: 0.12em;
+      padding: 10px 18px; text-transform: uppercase;
+    }
+    .ccps1-play:active { filter: brightness(0.92); }
     .demo-badge {
       position: absolute; top: 10px; right: 10px; z-index: 6;
       border: 1px solid #f2d56b; color: #f2d56b; background: rgba(12,10,18,0.9);

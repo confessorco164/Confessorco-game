@@ -167,7 +167,9 @@ function makeDesertRng(seed) {
           .replace(/["']?\)$/, '')) ||
       '';
     let offerPercent = 15;
-    let playLabel = `PLAY FOR ${offerPercent}% OFF`;
+    const demoPlayLabel = (root.getAttribute('data-ccps1-game-label') || 'PLAY DEMO').trim() || 'PLAY DEMO';
+    const isStaticDemo = !apiBase;
+    let playLabel = isStaticDemo ? demoPlayLabel : `PLAY FOR ${offerPercent}% OFF`;
 
     // Single glowing PLAY CTA (top-right). Always rebuild so reinject/hot-reload
     // cannot leave a second button or stack duplicate click handlers.
@@ -190,7 +192,7 @@ function makeDesertRng(seed) {
       hidden: 'hidden',
       role: 'dialog',
       'aria-modal': 'true',
-      'aria-label': 'Play for percent off',
+      'aria-label': 'Play demo',
     });
     overlay.innerHTML = `
       <div class="ccps1-game__shell">
@@ -265,7 +267,7 @@ function makeDesertRng(seed) {
         document.head.appendChild(layoutCss);
       }
       layoutCss.textContent = `
-.ccps1-game{position:fixed!important;inset:0!important;z-index:9999!important;background:#0e1016!important;display:flex!important;align-items:stretch!important;justify-content:stretch!important;padding:env(safe-area-inset-top,0) 0 0!important;box-sizing:border-box!important;user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;touch-action:none!important}
+[hidden]{display:none!important}.ccps1-game[hidden]{display:none!important;pointer-events:none!important;visibility:hidden!important}.ccps1-game__intro[hidden],.ccps1-game__panel[hidden],.ccps1-game__hint[hidden],.ccps1-game__banner[hidden]{display:none!important}.ccps1-game:not([hidden]){position:fixed!important;inset:0!important;z-index:9999!important;background:#0e1016!important;display:flex!important;align-items:stretch!important;justify-content:stretch!important;padding:env(safe-area-inset-top,0) 0 0!important;box-sizing:border-box!important;user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;touch-action:none!important}
 .ccps1-game__shell{width:100%!important;max-width:100%!important;height:100%!important;max-height:100%!important;display:flex!important;flex-direction:column!important;background:#1a1e28!important;border:none!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;touch-action:none!important}
 .ccps1-game__bar{position:relative!important;padding:.2rem .55rem .28rem!important;font-size:.34rem!important;flex:0 0 auto!important;background:#0c1018!important;display:flex!important;align-items:stretch!important;justify-content:stretch!important;gap:0!important;flex-wrap:nowrap!important;min-height:52px!important;box-sizing:border-box!important;border-bottom:2px solid #000!important}
 .ccps1-game__hud{display:block!important;width:100%!important;height:48px!important;max-width:none!important;image-rendering:pixelated!important;image-rendering:crisp-edges!important;-ms-interpolation-mode:nearest-neighbor!important;flex:1 1 auto!important}
@@ -410,11 +412,19 @@ function makeDesertRng(seed) {
     function setOffer(pct, label) {
       offerPercent = Math.max(5, Number(pct) || 15);
       state.percentOff = offerPercent;
-      playLabel = label || `PLAY FOR ${offerPercent}% OFF`;
+      if (isStaticDemo) {
+        playLabel = demoPlayLabel;
+      } else {
+        playLabel = label || `PLAY FOR ${offerPercent}% OFF`;
+      }
       btn.textContent = playLabel;
       btn.setAttribute('aria-label', playLabel);
       const beat = overlay.querySelector('[data-ccg-intro-beat]');
-      if (beat) beat.textContent = `BEAT THE LEVEL. WIN ${offerPercent}% OFF.`;
+      if (beat) {
+        beat.textContent = isStaticDemo
+          ? 'BEAT THE LEVEL. DEMO MODE.'
+          : `BEAT THE LEVEL. WIN ${offerPercent}% OFF.`;
+      }
     }
 
     function applyServerOffer(data) {
@@ -437,7 +447,7 @@ function makeDesertRng(seed) {
 
     async function refreshOffer() {
       if (!apiBase) {
-        setOffer(15);
+        setOffer(offerPercent, demoPlayLabel);
         return;
       }
       try {
@@ -527,7 +537,10 @@ function makeDesertRng(seed) {
       img.decoding = 'async';
       const src = themeAssetUrl(fileWebp) || themeAssetUrl(filePng) || '';
       // data: URLs break when crossOrigin is set; only need it for CDN assets
-      if (src && src.indexOf('data:') !== 0) img.crossOrigin = 'anonymous';
+      // Avoid crossOrigin on relative/same-origin paths (Pages subpath); only CDN needs it.
+      if (src && /^https?:\/\//i.test(src) && src.indexOf(location.origin) !== 0) {
+        img.crossOrigin = 'anonymous';
+      }
       img.src = src;
       return img;
     }
@@ -550,7 +563,6 @@ function makeDesertRng(seed) {
         const b = root.querySelector(sel);
         const img = new Image();
         img.decoding = 'async';
-        img.crossOrigin = 'anonymous';
         const raw =
           b?.getAttribute('data-side') ||
           b?.getAttribute('data-portrait') ||
@@ -1891,7 +1903,11 @@ function makeDesertRng(seed) {
       const codeEl = overlay.querySelector('[data-ccg-intro-code]');
       if (codeEl) codeEl.textContent = '????-????';
       const beat = overlay.querySelector('[data-ccg-intro-beat]');
-      if (beat) beat.textContent = `BEAT THE LEVEL. WIN ${state.percentOff || offerPercent}% OFF.`;
+      if (beat) {
+        beat.textContent = isStaticDemo
+          ? 'BEAT THE LEVEL. DEMO MODE.'
+          : `BEAT THE LEVEL. WIN ${state.percentOff || offerPercent}% OFF.`;
+      }
       const triesEl = overlay.querySelector('[data-ccg-intro-tries]');
       if (triesEl) triesEl.textContent = `YOU HAVE ${state.lives > 0 ? state.lives : MAX_LIVES} TRIES`;
       state.tokenGot = false;
@@ -2035,8 +2051,10 @@ function makeDesertRng(seed) {
     async function onWin() {
       state.running = false;
       state.cutscene = null;
-      // v33: deck token notes 5% off; no countdown timer on the win panel
-      const winMsg = 'You earned 5% off! Codes go live at launch';
+      // Static demo: never promise a real percent / code.
+      const winMsg = isStaticDemo
+        ? 'DEMO CLEAR. No store code in this build.'
+        : 'You earned 5% off! Codes go live at launch';
       if (!apiBase) {
         showPanel('YOU WIN', winMsg, { comingSoon: true });
         return;
@@ -6735,10 +6753,14 @@ function makeDesertRng(seed) {
           state.debugFreezePlayer = true;
         } else if (kind === 'win') {
           state.running = false;
-          showPanel('YOU WIN', 'You earned 5% off! Codes go live at launch', {
-            comingSoon: true,
-            endsAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-          });
+          showPanel(
+            'YOU WIN',
+            isStaticDemo ? 'DEMO CLEAR. No store code in this build.' : 'You earned 5% off! Codes go live at launch',
+            {
+              comingSoon: true,
+              endsAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+            }
+          );
         } else if (kind === 'death' || kind === 'death-flip' || kind === 'die') {
           state.power = null;
           state.mount = null;
