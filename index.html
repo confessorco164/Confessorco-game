@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Confessor Co PS1 desert game demo. Static preview only.">
+  <title>Confessor Co Game Demo</title>
+  <style>
+    /* Minimal select styles expected by the game overlay host */
+    .ccps1 { position: relative; min-height: 100dvh; }
+    .ccps1-desert {
+      position: absolute; inset: 0; z-index: 0; pointer-events: none;
+      background: var(--ccps1-desert-url) center / cover no-repeat;
+      filter: saturate(1.05) contrast(1.05);
+    }
+    .ccps1-top {
+      position: relative; z-index: 2;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      padding: 16px 12px 8px; text-align: center;
+    }
+    .ccps1-brand__text {
+      color: #f2d56b; letter-spacing: 0.14em; font-size: clamp(22px, 6vw, 34px);
+      text-transform: uppercase;
+    }
+    .ccps1-title {
+      margin: 0; font-size: clamp(14px, 3.8vw, 18px); letter-spacing: 0.14em;
+    }
+    .ccps1-slots {
+      position: relative; z-index: 2;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+      padding: 8px 14px 18px; max-width: 520px; margin: 0 auto;
+    }
+    .ccps1-slot {
+      appearance: none; border: 2px solid transparent; background: rgba(12,10,18,0.86);
+      color: #f5e6c8; padding: 10px 8px; cursor: pointer; font: inherit;
+    }
+    .ccps1-slot.is-on { border-color: #f2d56b; }
+    .ccps1-slot img {
+      width: min(40vw, 150px); height: auto; display: block; margin: 0 auto 8px;
+      image-rendering: pixelated;
+    }
+    .ccps1-slot span { letter-spacing: 0.1em; font-size: 12px; }
+    .ccps1-note {
+      position: relative; z-index: 2; text-align: center; color: #cbb89a;
+      font-size: 11px; padding: 0 16px 20px; line-height: 1.45;
+    }
+    .demo-badge {
+      position: absolute; top: 10px; right: 10px; z-index: 6;
+      border: 1px solid #f2d56b; color: #f2d56b; background: rgba(12,10,18,0.9);
+      font-size: 11px; letter-spacing: 0.08em; padding: 4px 8px;
+    }
+    /* Store-matching touch controls (from theme section stylesheet) */
+    .ccps1-game__close{margin-left:auto!important;background:transparent!important;border:2px solid #c8d0a8!important;color:#c8d0a8!important;font:inherit!important;padding:0.3rem 0.4rem!important;cursor:pointer!important;border-radius:4px!important}
+    .ccps1-game__dpad-up{grid-column:2!important;grid-row:1!important;border-radius:6px 6px 0 0!important}
+    .ccps1-game__dpad-left{grid-column:1!important;grid-row:2!important;border-radius:6px 0 0 6px!important}
+    .ccps1-game__dpad-center{grid-column:2!important;grid-row:2!important;pointer-events:none!important;border-color:#1a100c!important;background:#1a100c!important;color:transparent!important;min-width:0!important;min-height:0!important}
+    .ccps1-game__dpad-right{grid-column:3!important;grid-row:2!important;border-radius:0 6px 6px 0!important}
+    .ccps1-game__dpad-down{grid-column:2!important;grid-row:3!important;border-radius:0 0 6px 6px!important}
+    .ccps1-game__actions-pad{display:flex!important;flex-direction:row!important;align-items:flex-end!important;gap:0.65rem!important;padding-bottom:0.35rem!important;margin-left:auto!important}
+    .ccps1-game__pad button{background:#1a100c!important;color:#c8d0a8!important;font-family:"Press Start 2P",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important;font-size:0.65rem!important;cursor:pointer!important;padding:0!important;image-rendering:pixelated!important}
+    .ccps1-game__dpad button{background:#1a100c!important;color:#ffd34d!important;border-color:#0a0c10!important}
+    .ccps1-game__pad button:active,.ccps1-game__pad button.is-on{background:#ffd34d!important;color:#1a100c!important}
+    .ccps1-game__a,.ccps1-game__b{border-radius:50%!important;flex-shrink:0!important}
+    .ccps1-game__pad button.ccps1-game__a,.ccps1-game__pad .ccps1-game__a,.ccps1-game__a{background:#c45c5c!important;color:#fff8e8!important}
+    .ccps1-game__pad button.ccps1-game__b,.ccps1-game__pad .ccps1-game__b,.ccps1-game__b{background:#5c7cc4!important;color:#fff8e8!important}
+  </style>
+</head>
+<body>
+  <main
+    class="ccps1"
+    id="demo-root"
+    data-ccps1
+    data-ccps1-game-api=""
+    data-ccps1-game-label="PLAY DEMO"
+    data-ccps1-desert-bg="assets/cc-ps1-desert-bg.webp"
+    data-ccps1-walk-sheet="assets/cc-ps1-walk-sheet.webp"
+    data-ccps1-walk-sheet-navy="assets/cc-ps1-walk-sheet-navy.webp"
+    data-ccps1-idle="assets/cc-ps1-idle.webp"
+    data-ccps1-idle-navy="assets/cc-ps1-idle-navy.webp"
+    data-ccps1-jump-sheet="assets/cc-ps1-jump-sheet.webp"
+    data-ccps1-jump-sheet-navy="assets/cc-ps1-jump-sheet-navy.webp"
+    data-ccps1-mount="assets/cc-ps1-mount-sheet.webp"
+    data-ccps1-mount-sheet-navy="assets/cc-ps1-mount-sheet-navy.webp"
+    data-ccps1-climb="assets/cc-ps1-climb-sheet.webp"
+    data-ccps1-climb-sheet-navy="assets/cc-ps1-climb-sheet-navy.webp"
+    data-ccps1-bike="assets/cc-ps1-bike.webp"
+    data-ccps1-bike-dust="assets/cc-ps1-bike-dust.webp"
+    data-ccps1-barrel="assets/cc-ps1-barrel.webp"
+    data-ccps1-cactus="assets/cc-ps1-cactus.webp"
+    data-ccps1-scorpion="assets/cc-ps1-scorpion.webp"
+    data-ccps1-sky-ship="assets/cc-ps1-sky-ship.webp"
+    data-ccps1-ship-clouds="assets/cc-ps1-ship-clouds.webp"
+    data-ccps1-coin-c="assets/cc-ps1-coin-c.webp"
+  >
+    <div class="demo-badge" aria-hidden="true">DEMO</div>
+    <div
+      class="ccps1-desert"
+      aria-hidden="true"
+      style="--ccps1-desert-url: url('assets/cc-ps1-desert-bg.webp');"
+    ></div>
+
+    <header class="ccps1-top">
+      <div class="ccps1-brand__text">Confessor Co</div>
+      <h1 class="ccps1-title">CHOOSE YOUR CHARACTER</h1>
+    </header>
+
+    <div class="ccps1-slots" role="group" aria-label="Character select">
+      <button type="button" class="ccps1-slot is-on" data-ccps1-pick="a" aria-pressed="true">
+        <img src="assets/cc-ps1-a-front.webp" width="160" height="220" alt="Navy tee character">
+        <span>NAVY</span>
+      </button>
+      <button type="button" class="ccps1-slot" data-ccps1-pick="b" aria-pressed="false">
+        <img src="assets/cc-ps1-b-front.webp" width="160" height="220" alt="White tee character">
+        <span>WHITE</span>
+      </button>
+    </div>
+
+    <p class="ccps1-note">
+      Static demo only. No store login, no real discount codes.
+      When you win you will see a DEMO message instead of a code.
+    </p>
+  </main>
+
+  <script>
+    (() => {
+      const root = document.getElementById('demo-root');
+      root.querySelectorAll('.ccps1-slot').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          root.querySelectorAll('.ccps1-slot').forEach((b) => {
+            b.classList.toggle('is-on', b === btn);
+            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+          });
+        });
+      });
+      const s = document.createElement('script');
+      s.src = 'assets/cc-ps1-game.js';
+      s.onload = () => {
+        if (window.CcPs1Game) window.CcPs1Game.create(root);
+      };
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>
