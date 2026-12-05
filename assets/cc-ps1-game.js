@@ -549,20 +549,32 @@ function makeDesertRng(seed) {
     function themeAssetUrl(fileName) {
       const key = fileName.replace(/\.[^.]+$/, '').replace(/^cc-ps1-/, '');
       const isNavy = fileName.indexOf('navy') >= 0;
+      const base = fileName.replace(/\.(webp|png)$/i, '');
+      // Player sheets only — cheetah-walk / frog-jump / panther-* must not hit these fallbacks
+      // (static demo index.html sets data-ccps1-walk-sheet etc.; Shopify root does not).
+      const isPlayerWalk =
+        base === 'cc-ps1-walk-sheet' || base === 'cc-ps1-walk-sheet-navy';
+      const isPlayerIdle = base === 'cc-ps1-idle' || base === 'cc-ps1-idle-navy';
+      const isPlayerJump =
+        base === 'cc-ps1-jump-sheet' || base === 'cc-ps1-jump-sheet-navy';
+      const isPlayerMount =
+        base === 'cc-ps1-mount-sheet' || base === 'cc-ps1-mount-sheet-navy';
+      const isPlayerClimb =
+        base === 'cc-ps1-climb-sheet' || base === 'cc-ps1-climb-sheet-navy';
       // Exact attr first. Generic walk/idle/jump/mount fallbacks are white-only  - 
       // never let them redirect *-navy.webp lookups to the white sheets.
       const attr =
         root.getAttribute(`data-ccps1-${key}`) ||
         root.getAttribute(`data-ccps1-${fileName}`) ||
-        (!isNavy && fileName.indexOf('walk') >= 0
+        (!isNavy && isPlayerWalk
           ? root.getAttribute('data-ccps1-walk') || root.getAttribute('data-ccps1-walk-sheet')
           : null) ||
-        (!isNavy && fileName.indexOf('idle') >= 0 ? root.getAttribute('data-ccps1-idle') : null) ||
-        (!isNavy && fileName.indexOf('jump') >= 0
+        (!isNavy && isPlayerIdle ? root.getAttribute('data-ccps1-idle') : null) ||
+        (!isNavy && isPlayerJump
           ? root.getAttribute('data-ccps1-jump') || root.getAttribute('data-ccps1-jump-sheet')
           : null) ||
-        (!isNavy && fileName.indexOf('mount') >= 0 ? root.getAttribute('data-ccps1-mount') : null) ||
-        (!isNavy && fileName.indexOf('climb') >= 0
+        (!isNavy && isPlayerMount ? root.getAttribute('data-ccps1-mount') : null) ||
+        (!isNavy && isPlayerClimb
           ? root.getAttribute('data-ccps1-climb') || root.getAttribute('data-ccps1-climb-sheet')
           : null) ||
         (fileName.indexOf('bike-dust') >= 0
