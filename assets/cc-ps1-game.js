@@ -1,4 +1,4 @@
-/* Confessor Co PS1 desert+jungle demo. Standalone static build. No Shopify, no APIs, no real discount codes. */
+/* Confessor Co PS1 demo. Standalone static build. No Shopify, no APIs, no real discount codes. */
 (() => {
   // ~2x prior scale (Excitebike-readable rider + world)
   const STAND_H = 120;
@@ -10,6 +10,10 @@
   const SAFETY_CLEAR = BARREL_W; // min gap between decor cactus and safety objects
   const CACTUS_SM_H = Math.round(CACTUS_H * 0.42);
   const CACTUS_SM_W = Math.round(CACTUS_W * 0.42);
+  const DESERT_BG_PARALLAX = 0.22;
+  const DESERT_MID_PARALLAX = (DESERT_BG_PARALLAX + 1) * 0.5;
+  const CACTUS_MID_DRAW_H = Math.round(CACTUS_H * 0.72);
+  const CACTUS_MID_DRAW_W = Math.round(CACTUS_MID_DRAW_H * (186 / 183));
   const DUCK_H = 64;
   const STAND_W = 72;
   // Pixel scorpion (keyed art): visual ~70px tall; hitbox is body+legs only
@@ -81,6 +85,12 @@
   const SKATE_SPEED = 5.5;
   const BIKE_JUMP = -19.15;
   const SKATE_JUMP = -19.15;
+  // Rider cells are 145×147. Row 142 is the wheel contact. The coast wheels
+  // meet that line at x 55 and x 99, so the pivot is their midpoint, x 77.
+  const SKATE_ANCHOR_X = 75;
+  const SKATE_BASELINE_Y = 142;
+  const SKATE_WHEEL_MID_X = 77;
+  const SKATE_TILT_EASE_MS = 180;
   const MAX_LIVES = 3;
   // v37: trim flat desert after the sky-ship so a fast coin run is ~50s / skip ~40-45s
   const LEVEL_LEN = 12800;
@@ -95,8 +105,8 @@
   const LAST_PLAYABLE_INDEX = 1; // jungle is the last live stage for now
   // ~1.4 screens of gradual desert→jungle (bg crossfade + sand→grass). Floor so
   // narrow phones still get a readable mix; wide layouts stretch with viewW.
-  const WORLD_BLEND_SCREENS = 1.4;
-  const WORLD_BLEND_W_MIN = 560;
+  const WORLD_BLEND_SCREENS = 0.7;
+  const WORLD_BLEND_W_MIN = 280;
   const PANTHER_MOUNT_MS = 340; // quicker than bike mount (~0.3-0.4s)
   // Each section gets its own 1:20. Desert starts at 1:20. Crossing the fade
   // into the jungle (and any later section) resets a fresh 1:20. A desert
@@ -116,13 +126,25 @@
   // v24: cloud BOTTOM sits 2× idle stand height above the supporting surface (ground or mesa top)
   const CLOUD_H = 36;
   const CLOUD_W = 72;
+  // Jungle stone blocks replace jungle clouds. Widths are the unlit sheets.
+  const JUNGLE_BLOCK_H = 64;
+  const JUNGLE_BLOCK_GAP = 2;
+  const JUNGLE_BLOCK_DESIGNS = ['vines', 'squares', 'triangles', 'snakes', 'skull'];
+  const JUNGLE_BLOCK_W = { vines: 69, squares: 69, triangles: 69, snakes: 70, skull: 69 };
+  // Desert headbutt blocks replace desert clouds. Widths are the unlit sheets.
+  const DESERT_BLOCK_H = 64;
+  const DESERT_BLOCK_GAP = 2;
+  const DESERT_BLOCK_DESIGNS = ['stars', 'slashes', 'bullets', 'skulls', 'cactus'];
+  const DESERT_BLOCK_W = { stars: 82, slashes: 82, bullets: 82, skulls: 83, cactus: 82 };
   const CLOUD_BOB = 4.5;
   const CLOUD_UNDER_CLEARANCE = 2 * STAND_H; // walk under freely (one full body of air)
   const CLOUD_TOP_OFFSET = CLOUD_UNDER_CLEARANCE + CLOUD_H; // ~276 to cloud top
   // Vertical cam unlock line: painted desert mountain crest (~9% from top of playfield).
-  // camsY stays hard-locked at 0 while the head is below this line  -  cloud stands and
-  // cloud/rock/barrel jumps do not scroll until the head reaches the mountain ridge.
+  // The head stays below this line on a normal jump. It snaps up only at the ridge.
   const CAM_MOUNTAIN_HEAD_FRAC = 0.09;
+  // Whole-game view scale. World units stay put; the playfield shows 1/VIEW_ZOOM more.
+  // 0.85 turns the 120 CSS px body into 102 CSS px on every stage.
+  const VIEW_ZOOM = 0.85;
   // v35 first-mesa sky ship (owner keyed art)  -  deck ~8 character heights up
   const SHIP_BOB_AMP = 7;
   const SHIP_BOB_SPEED = 1.15; // rad/sec
@@ -153,8 +175,75 @@
   const climbSheetVersion = 'v61-jungle-dismount';
   // Source row where the neon city's metal platform meets the sky.
   const CITY_PLAT_Y = 672;
-  // TEMPORARY DEMO. Set false, or delete this flag and the demoSkip block, to remove Skip to Jungle.
-  const DEMO_SKIP_TO_JUNGLE = false;
+  // Cheetah run speeds at the city gate (2.86 + (i % 4) * 0.293). Street dogs use these.
+  const CITY_DOG_SPEEDS = [2.86, 3.153, 3.446, 3.739];
+  // Sprite sizes in art pixels. top is the standable surface, measured up from the
+  // sprite bottom (the walkway). Crate top is the sprite top. Dumpster top is the
+  // front rim; the open lid and trash above it are decoration.
+  const CITY_CRATE_W = 129;
+  const CITY_CRATE_H = 134;
+  const CITY_CRATE_TOP = 134;
+  const CITY_DUMPSTER_W = 206;
+  const CITY_DUMPSTER_H = 145;
+  const CITY_DUMPSTER_TOP = 100;
+  // Skate kicker. Low end on the left, tall face on the right. Values are the first
+  // opaque sprite row from the top, so 0 is the top of the sprite.
+  const CITY_SKATE_RAMP_X = 6150;
+  const CITY_SKATE_RAMP_W = 373;
+  const CITY_SKATE_RAMP_H = 201;
+  const CITY_SKATE_RAMP_LIP = [
+    [0, 195], [20, 178], [40, 169], [60, 163], [80, 157], [100, 151], [120, 144],
+    [140, 135], [160, 127], [180, 118], [200, 104], [220, 89], [240, 74], [260, 58],
+    [280, 38], [300, 17], [320, 9], [340, 3], [360, 0], [372, 0],
+  ];
+  // Van route on the high walkway. Left edge never goes left of the skate ramp's
+  // right face. Right edge never goes right of RIGHT_MAX (one player-height
+  // before the sewer ramp at 7261).
+  const CITY_VAN_W = 442;
+  const CITY_VAN_H = 201;
+  const CITY_VAN_TOP = 201;
+  const CITY_VAN_LEFT_MIN = 6523;
+  const CITY_VAN_RIGHT_MAX = 7127;
+  const CITY_VAN_LEFT_MAX = CITY_VAN_RIGHT_MAX - CITY_VAN_W;
+  const CITY_VAN_SPEED = CITY_DOG_SPEEDS[0] * 0.25;
+  const CITY_VAN_BOB = 1.5;
+  const CITY_VAN_BOB_HZ = 2;
+  // Headbutting blocks. Wide pair is red and pink. The middle three are narrow.
+  // The row gap above the walkway is 3 city body-heights, set from the live scale.
+  const CITY_HEADBUTT_H = 72;
+  // Underside above the walkway. Dumpster rims are 100; feet then rise 319.6,
+  // peaking at 419.6. Tops (clear + 72) sit 27.6 art px under that peak.
+  const CITY_HEADBUTT_CLEAR = 320;
+  const CITY_HEADBUTT_WIDE = 107;
+  const CITY_HEADBUTT_NARROW = 97;
+  const CITY_HEADBUTT_ORDER = ['red', 'yellow', 'green', 'blue', 'pink'];
+  const CITY_HEADBUTT_BUMP = 8;
+  const CITY_SKATE_SPIN_FRAMES = 4;
+  const CITY_SKATE_SPIN_W = 77;
+  const CITY_SKATE_SPIN_H = 30;
+  const CITY_SKATE_RIDE_W = 67;
+  const CITY_SKATE_RIDE_H = 12;
+  // Loose pickup only. Rider strips stay at the idle scale.
+  const CITY_SKATE_PICKUP_SCALE = 1.2;
+  const CITY_SKATE_RISE_MS = 600;
+  // Extra-life glow from a chocolate bar. A hit spends it sooner.
+  const CHOCOLATE_DURATION_MS = 15000;
+  const CITY_SKATE_SLIDE_ART = 80; // art px per second, toward the ramp
+  // Add a kind here, then a row in CITY_STREET_OBSTACLES. sprite is the state image key.
+  const CITY_OBSTACLE_KINDS = {
+    crate: { sprite: 'cityCrateSprite', w: CITY_CRATE_W, h: CITY_CRATE_H, top: CITY_CRATE_TOP },
+    dumpster: { sprite: 'cityDumpsterSprite', w: CITY_DUMPSTER_W, h: CITY_DUMPSTER_H, top: CITY_DUMPSTER_TOP },
+  };
+  // Left to right. Nothing before art x 794. The last crate ends 1260 art px before the skate ramp.
+  const CITY_STREET_OBSTACLES = [
+    { x: 794, type: 'crate' },
+    { x: 1792, type: 'dumpster' },
+    { x: 2867, type: 'crate' },
+    { x: 3865, type: 'dumpster' },
+    { x: 4761, type: 'crate' },
+  ];
+  // TEMPORARY TEST BUTTONS on the start screen. Set false to remove Skip to Jungle and Skip to City.
+  const DEMO_STAGE_SKIPS = false;
   // Foot jump: INSTANT liftoff on press (no ground wind-up). Sheet frames while rising.
   const JUMP_LAND_MS = 110; // hold landing frame 7, then walk/idle
   const JUMP_BUFFER_MS = 100; // press slightly early still jumps on land
@@ -186,8 +275,6 @@ function makeDesertRng(seed) {
     if (!root || root._ccGame) return root && root._ccGame;
     const apiBase = ''; // DEMO: fully static, no network rewards
     const fetch = (..._args) => Promise.reject(new Error('DEMO: network disabled'));
-    const demoNoNetwork = (..._args) => Promise.reject(new Error('DEMO: network disabled'));
-
     const desertBgUrl =
       root.getAttribute('data-ccps1-desert-bg') ||
       (root.querySelector('.ccps1-desert') &&
@@ -197,9 +284,7 @@ function makeDesertRng(seed) {
           .replace(/["']?\)$/, '')) ||
       '';
     let offerPercent = 15;
-    const demoPlayLabel = (root.getAttribute('data-ccps1-game-label') || 'PLAY DEMO').trim() || 'PLAY DEMO';
-    const isStaticDemo = !apiBase;
-    let playLabel = isStaticDemo ? demoPlayLabel : `PLAY FOR ${offerPercent}% OFF`;
+    let playLabel = `PLAY FOR ${offerPercent}% OFF`;
 
     // Single glowing PLAY CTA (top-right). Always rebuild so reinject/hot-reload
     // cannot leave a second button or stack duplicate click handlers.
@@ -222,7 +307,7 @@ function makeDesertRng(seed) {
       hidden: 'hidden',
       role: 'dialog',
       'aria-modal': 'true',
-      'aria-label': 'Play demo',
+      'aria-label': 'Play for percent off',
     });
     overlay.innerHTML = `
       <div class="ccps1-game__shell">
@@ -256,7 +341,7 @@ function makeDesertRng(seed) {
             <button type="button" class="ccps1-game__dpad-down" data-ccg-down aria-label="Down">▼</button>
           </div>
           <div class="ccps1-game__actions-pad" role="group" aria-label="Action buttons">
-            <button type="button" class="ccps1-game__b" data-ccg-action aria-label="Unused" tabindex="-1">B</button>
+            <button type="button" class="ccps1-game__b" data-ccg-action aria-label="Action">B</button>
             <button type="button" class="ccps1-game__a" data-ccg-jump aria-label="Jump">A</button>
           </div>
         </div>
@@ -266,6 +351,7 @@ function makeDesertRng(seed) {
         <p class="ccps1-game__intro-kicker" data-ccg-intro-beat>BEAT THE LEVEL. WIN 15% OFF.</p>
         <p data-ccg-intro-tries>YOU HAVE 3 TRIES</p>
         <p class="ccps1-game__intro-ctrl">←→ MOVE · ↑ CLIMB · A JUMP · ▼ DISMOUNT BIKE</p>
+        <canvas class="ccps1-game__howto" data-ccg-howto width="360" height="250" aria-hidden="true"></canvas>
         <p class="ccps1-game__intro-lock" aria-label="Locked code">
           <span class="ccps1-game__lock-ico" aria-hidden="true"></span>
           <span data-ccg-intro-code>????-????</span>
@@ -336,6 +422,7 @@ function makeDesertRng(seed) {
 @media (min-width:768px) and (orientation:portrait), (min-width:900px){
   .ccps1-game__pad{padding:.4rem .55rem calc(max(env(safe-area-inset-bottom,0px),0px) + 28px) .55rem!important}
 }
+.ccps1-game__howto{display:block!important;width:min(94%,440px)!important;height:250px!important;margin:.4rem auto .15rem!important;image-rendering:pixelated!important;image-rendering:crisp-edges!important;background:transparent!important;}
 .ccps1-game__panel [data-ccg-msg].is-small{font-family:"Press Start 2P",ui-monospace,monospace!important;font-size:.4rem!important;line-height:1.45!important;margin:.4rem 0 .15rem!important;}
 .ccps1-game__code{user-select:text!important;-webkit-user-select:text!important;}
 .ccps1-game__back{font-family:"Press Start 2P",ui-monospace,monospace!important;font-size:.4rem!important;line-height:1.45!important;padding:.55rem .45rem!important;margin-top:.35rem!important;cursor:pointer!important;background:#ffd34d!important;color:#1a1208!important;border:3px solid #1a1208!important;}
@@ -357,6 +444,9 @@ function makeDesertRng(seed) {
       running: false,
       levelIndex: 0,
       lives: MAX_LIVES,
+      chocolateGlow: false,
+      chocolateUntil: 0,
+      cityChocolate: null,
       player: null,
       camsX: 0,
       camsY: 0,
@@ -368,12 +458,16 @@ function makeDesertRng(seed) {
       cheetahs: [],
       frogs: [],
       props: [],
+      midgroundCacti: [],
       overheads: [],
       climbs: [],
       boxes: [],
       pickups: [],
       skyShip: null,
       deckCoin: null,
+      jungleBlockCoin: null,
+      sewerBlockCoin: null,
+      sewerTokenGot: false,
       stageFx: null,
       tokenGot: false,
       tokensGot: 0,
@@ -460,19 +554,11 @@ function makeDesertRng(seed) {
     function setOffer(pct, label) {
       offerPercent = Math.max(5, Number(pct) || 15);
       state.percentOff = offerPercent;
-      if (isStaticDemo) {
-        playLabel = demoPlayLabel;
-      } else {
-        playLabel = label || `PLAY FOR ${offerPercent}% OFF`;
-      }
+      playLabel = label || `PLAY FOR ${offerPercent}% OFF`;
       btn.textContent = playLabel;
       btn.setAttribute('aria-label', playLabel);
       const beat = overlay.querySelector('[data-ccg-intro-beat]');
-      if (beat) {
-        beat.textContent = isStaticDemo
-          ? 'BEAT THE LEVEL. DEMO MODE.'
-          : `BEAT THE LEVEL. WIN ${offerPercent}% OFF.`;
-      }
+      if (beat) beat.textContent = `BEAT THE LEVEL. WIN ${offerPercent}% OFF.`;
     }
 
     function applyServerOffer(data) {
@@ -495,11 +581,11 @@ function makeDesertRng(seed) {
 
     async function refreshOffer() {
       if (!apiBase) {
-        setOffer(offerPercent, demoPlayLabel);
+        setOffer(15);
         return;
       }
       try {
-        const res = await demoNoNetwork(apiBase + '/status', { credentials: 'include' });
+        const res = await fetch(apiBase + '/status', { credentials: 'include' });
         applyServerOffer(await res.json());
       } catch (_) {
         setOffer(15);
@@ -548,33 +634,31 @@ function makeDesertRng(seed) {
 
     function themeAssetUrl(fileName) {
       const key = fileName.replace(/\.[^.]+$/, '').replace(/^cc-ps1-/, '');
+      // Desert barrel v2: PNG only via Liquid asset_url (?v= per file).
+      if (fileName === 'cc-ps1-barrel-v2.png') {
+        const barrelV2 = root.getAttribute('data-ccps1-barrel-v2');
+        if (barrelV2) return barrelV2;
+      }
+      if (fileName === 'cc-ps1-cactus-mid.png') {
+        const cactusMid = root.getAttribute('data-ccps1-cactus-mid');
+        if (cactusMid) return cactusMid;
+      }
       const isNavy = fileName.indexOf('navy') >= 0;
-      const base = fileName.replace(/\.(webp|png)$/i, '');
-      // Player sheets only — cheetah-walk / frog-jump / panther-* must not hit these fallbacks
-      // (static demo index.html sets data-ccps1-walk-sheet etc.; Shopify root does not).
-      const isPlayerWalk =
-        base === 'cc-ps1-walk-sheet' || base === 'cc-ps1-walk-sheet-navy';
-      const isPlayerIdle = base === 'cc-ps1-idle' || base === 'cc-ps1-idle-navy';
-      const isPlayerJump =
-        base === 'cc-ps1-jump-sheet' || base === 'cc-ps1-jump-sheet-navy';
-      const isPlayerMount =
-        base === 'cc-ps1-mount-sheet' || base === 'cc-ps1-mount-sheet-navy';
-      const isPlayerClimb =
-        base === 'cc-ps1-climb-sheet' || base === 'cc-ps1-climb-sheet-navy';
+      const isCityActor = fileName.indexOf('city-dog') >= 0 || fileName.indexOf('city-rat') >= 0;
       // Exact attr first. Generic walk/idle/jump/mount fallbacks are white-only  - 
       // never let them redirect *-navy.webp lookups to the white sheets.
       const attr =
         root.getAttribute(`data-ccps1-${key}`) ||
         root.getAttribute(`data-ccps1-${fileName}`) ||
-        (!isNavy && isPlayerWalk
+        (!isNavy && !isCityActor && fileName.indexOf('walk') >= 0
           ? root.getAttribute('data-ccps1-walk') || root.getAttribute('data-ccps1-walk-sheet')
           : null) ||
-        (!isNavy && isPlayerIdle ? root.getAttribute('data-ccps1-idle') : null) ||
-        (!isNavy && isPlayerJump
+        (!isNavy && fileName.indexOf('idle') >= 0 ? root.getAttribute('data-ccps1-idle') : null) ||
+        (!isNavy && fileName.indexOf('jump') >= 0
           ? root.getAttribute('data-ccps1-jump') || root.getAttribute('data-ccps1-jump-sheet')
           : null) ||
-        (!isNavy && isPlayerMount ? root.getAttribute('data-ccps1-mount') : null) ||
-        (!isNavy && isPlayerClimb
+        (!isNavy && fileName.indexOf('mount') >= 0 ? root.getAttribute('data-ccps1-mount') : null) ||
+        (!isNavy && fileName.indexOf('climb') >= 0
           ? root.getAttribute('data-ccps1-climb') || root.getAttribute('data-ccps1-climb-sheet')
           : null) ||
         (fileName.indexOf('bike-dust') >= 0
@@ -595,7 +679,8 @@ function makeDesertRng(seed) {
     function loadThemeImage(fileWebp, filePng) {
       const img = new Image();
       img.decoding = 'async';
-      const src = themeAssetUrl(fileWebp) || themeAssetUrl(filePng) || '';
+      const src =
+        (fileWebp && themeAssetUrl(fileWebp)) || (filePng && themeAssetUrl(filePng)) || '';
       // data: URLs break when crossOrigin is set; only need it for CDN assets
       if (src && src.indexOf('data:') !== 0) img.crossOrigin = 'anonymous';
       img.src = src;
@@ -663,7 +748,7 @@ function makeDesertRng(seed) {
         state.scorpionSprite = loadThemeImage('cc-ps1-scorpion.webp', 'cc-ps1-scorpion.png');
       }
       if (!state.barrelSprite) {
-        state.barrelSprite = loadThemeImage('cc-ps1-barrel.webp', 'cc-ps1-barrel.png');
+        state.barrelSprite = loadThemeImage('', 'cc-ps1-barrel-v2.png');
       }
       if (!state.cactusSprite) {
         state.cactusSprite = loadThemeImage('cc-ps1-cactus.webp', 'cc-ps1-cactus.png');
@@ -673,6 +758,9 @@ function makeDesertRng(seed) {
           'cc-ps1-cactus-scenery.webp',
           'cc-ps1-cactus-scenery.png'
         );
+      }
+      if (!state.cactusMidSprite) {
+        state.cactusMidSprite = loadThemeImage('', 'cc-ps1-cactus-mid.png');
       }
       if (!state.skyShipSprite || !state.skyShipSprite.src) {
         state.skyShipSprite = loadThemeImage('cc-ps1-sky-ship.webp', 'cc-ps1-sky-ship.png');
@@ -693,13 +781,80 @@ function makeDesertRng(seed) {
         state.desertBg = bg;
       }
       if (!state.jungleBg) {
-        state.jungleBg = loadThemeImage('cc-ps1-jungle-bg.webp', 'cc-ps1-jungle-bg.png');
+        state.jungleBg = loadThemeImage('cc-ps1-jungle-bg-tall.webp', 'cc-ps1-jungle-bg-tall.png');
       }
       if (!state.jungleGround) {
         state.jungleGround = loadThemeImage('cc-ps1-jungle-ground.webp', 'cc-ps1-jungle-ground.png');
       }
       if (!state.cityPeek) {
         state.cityPeek = loadThemeImage('cc-ps1-city-peek.webp', 'cc-ps1-city-peek.png');
+      }
+      if (!state.cityStreet1) state.cityStreet1 = loadThemeImage('', 'cc-ps1-city-street-1.png');
+      if (!state.cityStreet2) state.cityStreet2 = loadThemeImage('', 'cc-ps1-city-street-2.png');
+      if (!state.cityStreet3) state.cityStreet3 = loadThemeImage('', 'cc-ps1-city-street-3.png');
+      if (!state.cityTransition) state.cityTransition = loadThemeImage('', 'cc-ps1-city-transition.png');
+      if (!state.cityUnder1) state.cityUnder1 = loadThemeImage('', 'cc-ps1-city-under-1.png');
+      if (!state.cityUnder2) state.cityUnder2 = loadThemeImage('', 'cc-ps1-city-under-2.png');
+      if (!state.cityUnder3) state.cityUnder3 = loadThemeImage('', 'cc-ps1-city-under-3.png');
+      if (!state.sewerDoorClosed) {
+        state.sewerDoorClosed = loadThemeImage('cc-ps1-sewer-door-closed.webp', 'cc-ps1-sewer-door-closed.png');
+      }
+      if (!state.sewerDoorOpen) {
+        state.sewerDoorOpen = loadThemeImage('cc-ps1-sewer-door-open.webp', 'cc-ps1-sewer-door-open.png');
+      }
+      if (!state.cityCrateSprite) state.cityCrateSprite = loadThemeImage('', 'cc-ps1-city-crates.png');
+      if (!state.cityDumpsterSprite) state.cityDumpsterSprite = loadThemeImage('', 'cc-ps1-city-dumpster.png');
+      if (!state.citySkateRampSprite) state.citySkateRampSprite = loadThemeImage('', 'cc-ps1-city-skate-ramp.png');
+      if (!state.cityVanSprite) state.cityVanSprite = loadThemeImage('', 'cc-ps1-city-van.png');
+      if (!state.cityDogSheet) state.cityDogSheet = loadThemeImage('', 'cc-ps1-city-dog-walk.png');
+      if (!state.cityRatSheet) state.cityRatSheet = loadThemeImage('', 'cc-ps1-city-rat-walk.png');
+      if (!state.cityHeadbuttSprites) {
+        state.cityHeadbuttSprites = {};
+        for (const color of CITY_HEADBUTT_ORDER) {
+          state.cityHeadbuttSprites[color] = {
+            unlit: loadThemeImage('', `cc-ps1-city-headbutting-block-${color}-unlit.png`),
+            lit: loadThemeImage('', `cc-ps1-city-headbutting-block-${color}-lit.png`),
+          };
+        }
+      }
+      if (!state.sewerBoxSprites) {
+        state.sewerBoxSprites = {};
+        for (const design of ['cc', 'radiation', 'biohazard', 'skull']) {
+          state.sewerBoxSprites[design] = {
+            off: loadThemeImage('', `sewer-box-${design}-off.png`),
+            on: loadThemeImage('', `sewer-box-${design}-on.png`),
+          };
+        }
+      }
+      if (!state.citySkateRide) state.citySkateRide = loadThemeImage('', 'cc-ps1-city-skateboard-ride.png');
+      if (!state.cityChocolateSprite) state.cityChocolateSprite = loadThemeImage('', 'cc-ps1-chocolate.png');
+      if (!state.jungleBlocks) {
+        state.jungleBlocks = {};
+        for (const id of JUNGLE_BLOCK_DESIGNS) {
+          state.jungleBlocks[id] = {
+            unlit: loadThemeImage('', `cc-ps1-jungle-block-${id}-unlit.png`),
+            lit: loadThemeImage('', `cc-ps1-jungle-block-${id}-lit.png`),
+          };
+        }
+      }
+      if (!state.desertBlocks) {
+        state.desertBlocks = {};
+        for (const id of DESERT_BLOCK_DESIGNS) {
+          state.desertBlocks[id] = {
+            unlit: loadThemeImage('', `cc-ps1-desert-block-${id}-unlit.png`),
+            lit: loadThemeImage('', `cc-ps1-desert-block-${id}-lit.png`),
+          };
+        }
+      }
+      if (!state.citySkateSpin) state.citySkateSpin = loadThemeImage('', 'cc-ps1-city-skateboard-spin.png');
+      if (!state.skateSheets) {
+        const loadPack = (tone) => ({
+          pickup: loadThemeImage('', `cc-ps1-skate-pickup-${tone}.png`),
+          coast: loadThemeImage('', `cc-ps1-skate-coast-${tone}.png`),
+          push: loadThemeImage('', `cc-ps1-skate-push-${tone}.png`),
+          kick: loadThemeImage('', `cc-ps1-skate-kickflip-${tone}.png`),
+        });
+        state.skateSheets = { navy: loadPack('navy'), white: loadPack('white') };
       }
       if (!state.cheetahSheet) {
         state.cheetahSheet = loadThemeImage('cc-ps1-cheetah-walk.webp', 'cc-ps1-cheetah-walk.png');
@@ -974,6 +1129,14 @@ function makeDesertRng(seed) {
     }
 
     /** Target ride draw width: ~200px panther, capped at 1.6× bike length. */
+    // Wider than the standing box, centered on him, feet on the same line.
+    function pantherStompBox(p) {
+      const w = pantherRideDrawWidth();
+      const h = p.h;
+      const cx = p.x + p.w * 0.5;
+      return { x: cx - w * 0.5, y: p.y, w, h };
+    }
+
     function pantherRideDrawWidth() {
       const foot = bikeFootprintSize();
       const target = Math.round(foot.w * (200 / 140));
@@ -1214,6 +1377,107 @@ function makeDesertRng(seed) {
       return state.viewH || canvas.clientHeight || 200;
     }
 
+    function worldViewW() {
+      return viewW() / VIEW_ZOOM;
+    }
+
+    function worldViewH() {
+      return viewH() / VIEW_ZOOM;
+    }
+
+    // Resting camsY. The walk surface sits half an on-screen body above the playfield bottom.
+    function groundCamRest(surfaceY) {
+      const y = surfaceY == null ? state.groundY : surfaceY;
+      const fg = (STAND_H * VIEW_ZOOM) / 2;
+      return y - (viewH() - fg) / VIEW_ZOOM;
+    }
+
+    // Standing feet only. Raised platforms do not lower the floor the camera rests on.
+    function updateStandCameraAnchor(p) {
+      if (!p) return state.groundY;
+      const grounded = !!(p.onGround || state.citySlide);
+      if (grounded) state._standCamY = p.y + p.h;
+      else if (state._standCamY == null) state._standCamY = p.y + p.h;
+      const standY = state._standCamY == null ? state.groundY : state._standCamY;
+      if (grounded && (state._camBaseY == null || standY >= state._camBaseY - 1)) {
+        state._camBaseY = standY;
+      }
+      if (state._camBaseY == null) state._camBaseY = state.groundY;
+      return standY;
+    }
+
+    // One rest for every stage. Upward surfaces keep the floor camera until his
+    // feet would pass 75% of the playfield height from the bottom, then ease
+    // only enough to hold his feet on that line. Lower floors use the 51px rest.
+    // Ship hull only. Feet rest at 62.5% down the view. A climb leads by 2.5%.
+    const SHIP_FEET_FRAC = 0.625;
+    const SHIP_LEAD_FRAC = 0.025;
+    const SHIP_CAM_TAU = 0.2;
+    const SHIP_CAM_DEAD = 36;
+
+    function shipHullHit(p) {
+      const ship = state.skyShip;
+      if (!ship || !p) return false;
+      return p.x + p.w > ship.x && p.x < ship.x + ship.w;
+    }
+
+    function shipOnLadder(p) {
+      const ship = state.skyShip;
+      if (!p || !p.climbing || !ship) return false;
+      const lx = ship.ladderX || 0;
+      const lw = ship.ladderW || 48;
+      return p.x + p.w > lx - 24 && p.x < lx + lw + 24;
+    }
+
+    function shipFollowActive(p) {
+      if (!shipHullHit(p)) return false;
+      if (p._shipDeck || p._shipStern || shipOnLadder(p)) return true;
+      // A hop still above the deck keeps the deck camera. Falling past it does not.
+      if (!p.onGround && state._shipCamOnDeck && state._shipCamHold != null) {
+        return p.y + p.h <= state._shipCamHold + 12;
+      }
+      return false;
+    }
+
+    function shipFrameCam(feetY) {
+      return feetY - (viewH() * SHIP_FEET_FRAC) / VIEW_ZOOM;
+    }
+
+    function shipCamRest(p) {
+      const feet = p.y + p.h;
+      if (shipOnLadder(p)) {
+        state._shipCamHold = feet;
+        const dir = state.keys.up ? 1 : state.keys.down ? -1 : 0;
+        const lead = dir * (viewH() * SHIP_LEAD_FRAC) / VIEW_ZOOM;
+        return shipFrameCam(feet - lead);
+      }
+      if (p.onGround || p._shipDeck) {
+        const hold = state._shipCamHold;
+        if (hold == null || Math.abs(feet - hold) > SHIP_CAM_DEAD) state._shipCamHold = feet;
+      }
+      const anchor = state._shipCamHold != null ? state._shipCamHold : feet;
+      return shipFrameCam(anchor);
+    }
+
+    function easeShipCam(target, dt) {
+      const cur = state.camsY || 0;
+      const t = Math.max(0, Number(dt) || 0) / 1000;
+      const a = 1 - Math.exp(-t / SHIP_CAM_TAU);
+      const next = cur + (target - cur) * a;
+      state.camsY = Math.abs(target - next) < 0.2 ? target : next;
+    }
+
+    function standCamRest(standY) {
+      const baseY = state._camBaseY == null ? state.groundY : state._camBaseY;
+      const y = standY == null ? baseY : standY;
+      if (y >= baseY - 1) return groundCamRest(y);
+      const line = viewH() * 0.25;
+      const base = groundCamRest(baseY);
+      const feetScreen = (y - base) * VIEW_ZOOM;
+      if (feetScreen >= line) return base;
+      return y - line / VIEW_ZOOM;
+    }
+
     /** Continuous desert+jungle exceeds the single-stage LEVEL_LEN constant. */
     function worldLen() {
       let end = LEVEL_LEN;
@@ -1224,12 +1488,15 @@ function makeDesertRng(seed) {
       if (state.jungleOrigin) {
         end = Math.max(end, state.jungleOrigin + RUNWAY_X + 480);
       }
-      if (state.cityCut) end = Math.max(end, state.cityCut + viewW());
+      if (state.cityCut) end = Math.max(end, state.cityCut + worldViewW());
+      if (state.cityOrigin && state.cityPxWidth) {
+        end = Math.max(end, state.cityOrigin + state.cityPxWidth * cityScale() + 160);
+      }
       return end;
     }
 
     function camMaxX() {
-      return Math.max(0, worldLen() - viewW());
+      return Math.max(0, worldLen() - worldViewW());
     }
 
     function resize() {
@@ -1279,15 +1546,19 @@ function makeDesertRng(seed) {
     }
 
     function speedNow() {
-      if (state.power === 'bike' || state.power === 'panther') return BIKE_SPEED;
-      if (state.power === 'skate') return SKATE_SPEED;
-      return isRunningMove() ? RUN_SPEED : WALK_SPEED;
+      let speed;
+      if (state.power === 'bike' || state.power === 'panther') speed = BIKE_SPEED;
+      else if (state.power === 'skate') speed = SKATE_SPEED;
+      else speed = isRunningMove() ? RUN_SPEED : WALK_SPEED;
+      return speed * cityBodyK();
     }
 
     function jumpNow() {
-      if (state.power === 'bike' || state.power === 'panther') return BIKE_JUMP;
-      if (state.power === 'skate') return SKATE_JUMP;
-      return JUMP;
+      let jump;
+      if (state.power === 'bike' || state.power === 'panther') jump = BIKE_JUMP;
+      else if (state.power === 'skate') jump = SKATE_JUMP;
+      else jump = JUMP;
+      return jump * cityBodyK();
     }
 
     function isFinalLevel() {
@@ -1355,17 +1626,201 @@ function makeDesertRng(seed) {
       return true;
     }
 
+    // Open ground between the rock just left of the first mountain and that mountain.
+    function desertRockMountainGap(solids) {
+      const mountains = (solids || []).filter((s) => s.kind === 'mesa' && s.tier === 0);
+      if (!mountains.length) return null;
+      const mountain = mountains.reduce((a, b) => (a.x <= b.x ? a : b));
+      const rocks = (solids || []).filter((s) => s.kind === 'rock' && s.x + s.w <= mountain.x);
+      if (!rocks.length) return null;
+      const rock = rocks.reduce((a, b) => (a.x + a.w >= b.x + b.w ? a : b));
+      return {
+        left: rock.x + rock.w,
+        right: mountain.x,
+        rockX: rock.x,
+        rockRight: rock.x + rock.w,
+        mountainX: mountain.x,
+        mountainW: mountain.w,
+      };
+    }
+
+    // Each desert cloud group becomes one row of headbutt blocks.
+    function packDesertBlockRows(boxes, solids, groundY) {
+      const clouds = boxes.filter((b) => b && b.kind === 'cloud');
+      clouds.sort((a, b) => a.x - b.x || a.y - b.y);
+      const clusters = [];
+      for (const c of clouds) {
+        const prev = clusters[clusters.length - 1];
+        const gap = prev ? c.x - prev.right : 9999;
+        if (prev && Math.abs(c.y - prev.y) < 8 && gap < 48) {
+          prev.items.push(c);
+          prev.right = c.x + c.w;
+        } else clusters.push({ right: c.x + c.w, items: [c] });
+      }
+      const props = (solids || []).filter((s) => s.kind === 'barrel' || s.kind === 'rock');
+      const firstMesa = (solids || []).filter((s) => s.kind === 'mesa' && s.tier === 0).reduce((a, b) => {
+        if (!a || a.x < b.x) return a || b;
+        return b;
+      }, null);
+      const under = Math.round((CITY_HEADBUTT_CLEAR * STAND_H) / 134);
+      const bottom = groundY - under;
+      const gap = DESERT_BLOCK_GAP;
+      let designI = 0;
+      let rowN = 0;
+      const made = [];
+      let shortLeft = null;
+      let cliffPower = null;
+      state._desertBlockRows = [];
+      for (const cl of clusters) {
+        const oldLeft = cl.items[0].x;
+        const oldRight = cl.items[cl.items.length - 1].x + cl.items[cl.items.length - 1].w;
+        const oldCenter = (oldLeft + oldRight) * 0.5;
+        let left = null;
+        let right = null;
+        for (const s of props) {
+          const mid = s.x + s.w * 0.5;
+          if (mid < oldCenter && (!left || s.x + s.w > left.x + left.w)) left = s;
+          if (mid > oldCenter && (!right || s.x < right.x)) right = s;
+        }
+        const center = left && right ? (left.x + left.w + right.x) / 2 : oldCenter;
+        const rowId = 'd' + rowN;
+        const shortRow = rowN === 1 ? desertRockMountainGap(solids) : null;
+        rowN += 1;
+        const designs = [];
+        const count = shortRow ? 3 : 5;
+        if (shortRow) {
+          designs.push('stars', 'slashes', 'bullets');
+        } else {
+          for (let i = 0; i < count; i++) {
+            designs.push(DESERT_BLOCK_DESIGNS[designI % DESERT_BLOCK_DESIGNS.length]);
+            designI += 1;
+          }
+        }
+        const widths = designs.map((id) => DESERT_BLOCK_W[id]);
+        const rowW = widths.reduce((sum, w) => sum + w, 0) + gap * (count - 1);
+        const spanMid = shortRow ? (shortRow.left + shortRow.right) / 2 : center;
+        let x = Math.round(spanMid - rowW * 0.5);
+        const reward = cl.items.find((it) => it.power);
+        const rowLeft = x;
+        const rowBlocks = [];
+        for (let i = 0; i < count; i++) {
+          const w = widths[i];
+          rowBlocks.push({
+            x,
+            y: bottom - DESERT_BLOCK_H,
+            w,
+            h: DESERT_BLOCK_H,
+            hit: false,
+            lit: false,
+            bounce: 0,
+            platform: false,
+            kind: 'desert-block',
+            design: designs[i],
+            rowId,
+            power: shortRow ? (i === 1 ? 'chocolate' : null) : reward && i === 2 ? reward.power : null,
+            bobPhase: 0,
+            bobAmp: 0,
+          });
+          x += w + gap;
+        }
+        const rowRight = x - gap;
+        const onCliff =
+          !shortRow &&
+          firstMesa &&
+          rowLeft < firstMesa.x + firstMesa.w &&
+          rowRight > firstMesa.x;
+        if (onCliff) {
+          const carried = rowBlocks.find((b) => b.power);
+          if (carried && carried.power && !cliffPower) cliffPower = carried.power;
+          state._desertBlockRows.push({
+            left: rowLeft,
+            right: rowRight,
+            center: Math.round(spanMid),
+            power: carried ? carried.power : null,
+            count,
+            dropped: 'cliff',
+          });
+          continue;
+        }
+        if (shortRow) shortLeft = rowLeft;
+        rowBlocks.forEach((b) => made.push(b));
+        if (shortRow) {
+          state._desertAmmoGap = {
+            rockX: shortRow.rockX,
+            rockRight: shortRow.rockRight,
+            mountainX: shortRow.mountainX,
+            mountainRight: shortRow.mountainX + shortRow.mountainW,
+            gapLeft: shortRow.left,
+            gapRight: shortRow.right,
+          };
+        }
+        state._desertBlockRows.push({
+          left: rowLeft,
+          right: rowRight,
+          center: Math.round(spanMid),
+          power: shortRow ? 'chocolate' : reward ? reward.power : null,
+          count,
+          bracket: left && right,
+        });
+      }
+      if (shortLeft != null) {
+        const tealW = DESERT_BLOCK_W.cactus;
+        made.push({
+          x: shortLeft - DESERT_BLOCK_GAP - tealW,
+          y: bottom - DESERT_BLOCK_H,
+          w: tealW,
+          h: DESERT_BLOCK_H,
+          hit: false,
+          lit: false,
+          bounce: 0,
+          platform: false,
+          kind: 'desert-block',
+          design: 'cactus',
+          rowId: 'd1-teal',
+          power: cliffPower,
+          bobPhase: 0,
+          bobAmp: 0,
+        });
+      }
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        if (boxes[i].kind === 'cloud') boxes.splice(i, 1);
+      }
+      // Two cloud groups between the same barrels were landing on one spot.
+      // Keep one block and move the prize onto it.
+      const kept = [];
+      for (const b of made) {
+        const under = kept.find(
+          (k) => Math.abs(k.y - b.y) < 4 && k.x < b.x + b.w - 8 && b.x < k.x + k.w - 8
+        );
+        if (under) {
+          if (b.power && !under.power) under.power = b.power;
+          continue;
+        }
+        kept.push(b);
+      }
+      kept.forEach((b) => boxes.push(b));
+    }
+
     function buildDesertLevel() {
       const L = LEVELS[0];
       const g = state.groundY;
       const solids = [];
       const scorpions = [];
       const props = [];
+      const midgroundCacti = [];
       const boxes = [];
       const markers = [];
       const rnd = makeDesertRng(DESERT_SEED);
       const mesaZones = [];
       const climbs = [];
+      const pushMidgroundCactus = (worldX, variant) => {
+        midgroundCacti.push({
+          x: worldX,
+          w: CACTUS_MID_DRAW_W,
+          h: CACTUS_MID_DRAW_H,
+          variant: variant || 0,
+        });
+      };
       state.skyShip = null;
       state.deckCoin = null;
       // Keep state.tokensGot / tokenGot across death rebuilds; cleared on a fresh run.
@@ -1584,7 +2039,7 @@ function makeDesertRng(seed) {
             oy: -Math.round(coinH * 0.85),
             w: coinH,
             h: coinH,
-            collected: !!(state.tokenGot || (state.tokensGot | 0) > 0),
+            collected: !!state.tokenGot,
             spin: 0,
             onStern: true,
             placeholder: false,
@@ -1618,14 +2073,7 @@ function makeDesertRng(seed) {
         });
         markers.push({ x: r.x, w: r.w, h: r.h });
       });
-      props.push({
-        x: 1520,
-        y: g - CACTUS_H,
-        w: CACTUS_W,
-        h: CACTUS_H,
-        kind: 'cactus',
-        variant: 0,
-      });
+      pushMidgroundCactus(1520, 0);
 
       placeMesa(3920, true, { skyShip: true });
 
@@ -1671,14 +2119,7 @@ function makeDesertRng(seed) {
         });
         markers.push({ x, w, h });
         if (n % 4 === 0) {
-          props.push({
-            x: x - Math.floor(CACTUS_W * 0.55) - 24,
-            y: g - CACTUS_H,
-            w: CACTUS_W,
-            h: CACTUS_H,
-            kind: 'cactus',
-            variant: n % 3,
-          });
+          pushMidgroundCactus(x - Math.floor(CACTUS_W * 0.55) - 24, n % 3);
         }
         const gapBump = Math.floor(rnd() * 80);
         x += DEMO_DESERT_GAP + (n % 5) * 28 + gapBump + (x > 8000 ? -30 : 0);
@@ -1766,10 +2207,12 @@ function makeDesertRng(seed) {
         return right <= desertCut;
       });
       state.props = props.filter(endsByCut);
+      state.midgroundCacti = midgroundCacti.filter(endsByCut);
       state.hazards = [];
       state.overheads = [];
       state.climbs = climbs;
       state.boxes = boxes.filter(endsByCut);
+      packDesertBlockRows(state.boxes, state.solids, g);
       state.pickups = [];
       if (!state.skyShip) state.deckCoin = null;
       state.fossils = buildDesertFossils().filter((f) => f.x < desertCut);
@@ -1818,6 +2261,173 @@ function makeDesertRng(seed) {
      *   originX — world X offset (seamless append after desert blend)
      *   replace — true clears desert actors (standalone ?stage=2); false merges
      */
+    // Each cloud cluster becomes a row of five blocks, centered in the gap
+    // between the chest or stone head on either side.
+    function packJungleBlockRows(boxes, solids, groundY) {
+      const clouds = boxes.filter((b) => b.kind === 'cloud' && b.rain);
+      clouds.sort((a, b) => a.x - b.x);
+      const clusters = [];
+      for (const c of clouds) {
+        const prev = clusters[clusters.length - 1];
+        const gap = prev ? c.x - prev.right : 9999;
+        if (prev && Math.abs(c.y - prev.y) < 2 && gap < 48) {
+          prev.items.push(c);
+          prev.right = c.x + c.w;
+        } else {
+          clusters.push({ right: c.x + c.w, items: [c] });
+        }
+      }
+      const props = (solids || []).filter((s) => s.kind === 'treasure' || s.kind === 'stone-head');
+      const under = Math.round((CITY_HEADBUTT_CLEAR * STAND_H) / 134);
+      const bottom = groundY - under;
+      const gap = JUNGLE_BLOCK_GAP;
+      let designI = 0;
+      let rowN = 0;
+      const made = [];
+      for (const cl of clusters) {
+        const oldLeft = cl.items[0].x;
+        const oldRight = cl.items[cl.items.length - 1].x + cl.items[cl.items.length - 1].w;
+        const oldCenter = (oldLeft + oldRight) * 0.5;
+        let left = null;
+        let right = null;
+        for (const s of props) {
+          const mid = s.x + s.w * 0.5;
+          if (mid < oldCenter && (!left || s.x + s.w > left.x + left.w)) left = s;
+          if (mid > oldCenter && (!right || s.x < right.x)) right = s;
+        }
+        const center = left && right ? (left.x + left.w + right.x) / 2 : oldCenter;
+        const designs = [];
+        for (let i = 0; i < 5; i++) {
+          designs.push(JUNGLE_BLOCK_DESIGNS[designI % JUNGLE_BLOCK_DESIGNS.length]);
+          designI += 1;
+        }
+        const widths = designs.map((id) => JUNGLE_BLOCK_W[id]);
+        const rowW = widths.reduce((sum, w) => sum + w, 0) + gap * 4;
+        let x = Math.round(center - rowW * 0.5);
+        const panther = cl.items.some((it) => it.power === 'panther');
+        const rowId = 'j' + rowN;
+        rowN += 1;
+        for (let i = 0; i < 5; i++) {
+          const w = widths[i];
+          made.push({
+            x,
+            y: bottom - JUNGLE_BLOCK_H,
+            w,
+            h: JUNGLE_BLOCK_H,
+            hit: false,
+            lit: false,
+            bounce: 0,
+            platform: false,
+            kind: 'jungle-block',
+            rain: false,
+            design: designs[i],
+            rowId,
+            power: panther && i === 2 ? 'panther' : null,
+            bobPhase: 0,
+            bobAmp: 0,
+          });
+          x += w + gap;
+        }
+      }
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        if (boxes[i].kind === 'cloud' && boxes[i].rain) boxes.splice(i, 1);
+      }
+      // Two cloud lines between the same landmarks were stacked. Keep one
+      // block and move the panther onto it.
+      const kept = [];
+      for (const b of made) {
+        const under = kept.find(
+          (k) => Math.abs(k.y - b.y) < 4 && k.x < b.x + b.w - 8 && b.x < k.x + k.w - 8
+        );
+        if (under) {
+          if (b.power && !under.power) under.power = b.power;
+          continue;
+        }
+        kept.push(b);
+      }
+      kept.forEach((b) => boxes.push(b));
+    }
+
+    // One empty block in the row above a frog pair becomes a chocolate bar.
+    function placeFrogRowChocolate(boxes, frogs) {
+      const list = (frogs || []).slice().sort((a, b) => a.x - b.x);
+      const pairs = [];
+      for (let i = 0; i < list.length - 1; i++) {
+        if (list[i + 1].x - list[i].x < 480) {
+          pairs.push([list[i], list[i + 1]]);
+          i += 1;
+        }
+      }
+      const rows = new Map();
+      for (const b of boxes || []) {
+        if (!b || b.kind !== 'jungle-block' || !b.rowId) continue;
+        if (!rows.has(b.rowId)) rows.set(b.rowId, []);
+        rows.get(b.rowId).push(b);
+      }
+      let best = null;
+      for (const pair of pairs) {
+        const mid = (pair[0].x + pair[1].x) * 0.5;
+        for (const [id, row] of rows) {
+          const left = Math.min.apply(null, row.map((b) => b.x));
+          const right = Math.max.apply(null, row.map((b) => b.x + b.w));
+          if (mid < left - 80 || mid > right + 80) continue;
+          const dist = Math.abs(mid - (left + right) * 0.5);
+          if (!best || dist < best.dist) {
+            best = {
+              id,
+              row,
+              dist,
+              frogs: pair.map((f) => Math.round(f.x)),
+            };
+          }
+        }
+      }
+      if (!best) return;
+      const open = best.row.filter((b) => !b.power);
+      if (!open.length) return;
+      const pick = open[Math.floor(Math.random() * open.length)];
+      pick.power = 'chocolate';
+      state._jungleFrogChocolate = {
+        rowId: best.id,
+        x: pick.x,
+        design: pick.design,
+        frogX: best.frogs,
+        choices: open.map((b) => ({ x: Math.round(b.x), design: b.design })),
+      };
+    }
+
+    // A different empty j3 block from the chocolate one releases the 5% coin.
+    function placeJungleBlockToken(boxes) {
+      const row = (boxes || []).filter((b) => b && b.kind === 'jungle-block' && b.rowId === 'j3' && !b.power);
+      state._jungleBlockToken = null;
+      if (!state.jungleTokenGot) state.jungleBlockCoin = null;
+      if (!row.length || state.jungleTokenGot) return;
+      const pick = row[Math.floor(Math.random() * row.length)];
+      pick.power = 'token';
+      state._jungleBlockToken = {
+        rowId: 'j3',
+        x: pick.x,
+        design: pick.design,
+        choices: row.map((b) => ({ x: Math.round(b.x), design: b.design })),
+      };
+    }
+
+    function spawnJungleToken(box) {
+      if (!box || state.jungleTokenGot) return;
+      if (state.jungleBlockCoin && !state.jungleBlockCoin.collected) return;
+      const h = COIN_H;
+      state.jungleBlockCoin = {
+        x: box.x + (box.w - h) / 2,
+        y: box.y - h,
+        w: h,
+        h: h,
+        collected: false,
+        spin: 0,
+        onStern: false,
+        jungle: true,
+      };
+    }
+
     function buildJungleLevel(opts) {
       const origin = (opts && opts.originX) || 0;
       const replace = !opts || opts.replace !== false;
@@ -1997,7 +2607,7 @@ function makeDesertRng(seed) {
             });
           }
         } else {
-          const speed = 2.86 + (i % 4) * 0.293;
+          const speed = 2.86 + (i % 4) * 0.293; // full speed at the end of the jungle; see jungleCheetahPace
           // Start far enough into the gap that the jungle spawn (origin+70) is clear.
           const startX = Math.min(right - CHEETAH_W - 12, left + Math.max(24, Math.floor(open * 0.28)));
           cheetahs.push({
@@ -2018,23 +2628,7 @@ function makeDesertRng(seed) {
         }
       }
 
-      const already = (state.tokensGot | 0) >= 2 || !!(state.jungleTokenGot);
-      // Prefer keeping desert ship coin until jungle; only set jungle coin when
-      // replacing or when desert coin is already collected / absent.
-      if (replace || !state.deckCoin || state.deckCoin.collected || state.deckCoin.jungle) {
-        state.deckCoin = {
-          ox: 0,
-          oy: 0,
-          x: tokenHeadX + headW * 0.5 - COIN_H * 0.5,
-          y: g - headH - COIN_H - 8,
-          w: COIN_H,
-          h: COIN_H,
-          collected: already,
-          onStern: false,
-          jungle: true,
-        };
-        state.jungleTokenGot = !!already;
-      }
+      // The jungle 5% coin comes out of a j3 block. Leave the desert ship coin alone.
 
       // Rain clouds: same art as desert, but ONLY in open gaps between solids
       // (never above chest/head — jump-bonk trap). First panther cloud gets a
@@ -2122,6 +2716,7 @@ function makeDesertRng(seed) {
       for (let i = boxes.length - 1; i >= 0; i--) {
         if (!keepBeforeEnd(boxes[i])) boxes.splice(i, 1);
       }
+      packJungleBlockRows(boxes, solids, g);
       const keptSafety = solids
         .filter((s) => s.kind === 'treasure' || s.kind === 'stone-head')
         .sort((a, b) => a.x - b.x);
@@ -2146,6 +2741,8 @@ function makeDesertRng(seed) {
       for (let i = frogs.length - 1; i >= 0; i--) {
         if (dropAnimal(frogs[i])) frogs.splice(i, 1);
       }
+      placeFrogRowChocolate(boxes, frogs);
+      placeJungleBlockToken(boxes);
       const bones = buildJungleBones(origin, solids).filter((b) => b.x < jungleEnd);
       state._jungleEnd = jungleEnd;
 
@@ -2182,6 +2779,8 @@ function makeDesertRng(seed) {
       };
       state.plane = null;
       state.cutscene = null;
+      // City continues past the jungle gate. The win pole moves when the city is entered.
+      buildCityLevel(cityCut);
     }
 
     /** Append jungle after the desert blend corridor (continuous world). */
@@ -2246,6 +2845,15 @@ function makeDesertRng(seed) {
         ctx.fillRect(4, 3, 3, 2);
       }
       ctx.restore();
+    }
+
+    // 0.85 at the jungle gate, 1 at the city gate. Multiplies the spawned vx; does not change placement.
+    function jungleCheetahPace() {
+      const start = state.jungleOrigin || 0;
+      const end = state.cityOrigin || start + LEVEL_LEN;
+      const x = state.player ? state.player.x : start;
+      const t = Math.max(0, Math.min(1, (x - start) / Math.max(1, end - start)));
+      return 0.85 + 0.15 * t;
     }
 
     function buildGenericLevel(idx) {
@@ -2355,7 +2963,12 @@ function makeDesertRng(seed) {
         visible: true,
       };
       state.camsX = 0;
-      state.camsY = 0;
+      state._camBaseY = state.groundY;
+      state._standCamY = state.groundY;
+      state.camsY = groundCamRest(state.groundY);
+      state._shipCamHold = null;
+      state._shipCamEase = false;
+      state._shipCamOnDeck = false;
       state.camFloorY = state.groundY;
       state._camFromLow = true;
       state.jumpLatch = false;
@@ -2364,6 +2977,10 @@ function makeDesertRng(seed) {
       state.holdMoveSince = 0;
       state.facing = 1;
       state.power = null;
+      state.chocolateGlow = false;
+      state.chocolateUntil = 0;
+      state.cityChocolate = null;
+      state.skateRide = null;
       state.mount = null;
       state.pendingBike = false;
       state.pendingPanther = false;
@@ -2381,16 +2998,22 @@ function makeDesertRng(seed) {
         state.tokenGot = false;
         state.tokensGot = 0;
         state.jungleTokenGot = false;
+        state.sewerTokenGot = false;
         if (state.deckCoin) state.deckCoin.collected = false;
+        if (state.jungleBlockCoin) state.jungleBlockCoin.collected = false;
+        if (state.sewerBlockCoin) state.sewerBlockCoin.collected = false;
         state._resetClearsTokens = false;
-      } else if (state.deckCoin) {
+      } else if (state.deckCoin || state.sewerBlockCoin) {
         // Death / mid-run respawn: keep tokens; hide coin if already banked
-        if (state.deckCoin.jungle) {
-          state.deckCoin.collected =
-            !!(state.jungleTokenGot) || (state.tokensGot | 0) >= 2;
-        } else {
-          state.deckCoin.collected = !!(state.tokenGot || (state.tokensGot | 0) > 0);
+        if (state.deckCoin) {
+          if (state.deckCoin.jungle) {
+            state.deckCoin.collected = !!state.jungleTokenGot;
+          } else {
+            state.deckCoin.collected = !!state.tokenGot;
+          }
         }
+        if (state.jungleBlockCoin) state.jungleBlockCoin.collected = !!state.jungleTokenGot;
+        if (state.sewerBlockCoin) state.sewerBlockCoin.collected = !!state.sewerTokenGot;
       }
       updateHud();
     }
@@ -2417,7 +3040,9 @@ function makeDesertRng(seed) {
     }
 
     function levelLeftMs() {
-      return Math.max(0, LEVEL_TIME_MS - (Date.now() - state.levelStartedAt));
+      const frozen = state.doorPhase && state.doorClockAt;
+      const now = frozen ? state.doorClockAt : Date.now();
+      return Math.max(0, LEVEL_TIME_MS - (now - state.levelStartedAt));
     }
 
     // Tiny 5x7 pixel glyphs for the gameplay HUD (local, no font CDN).
@@ -2443,11 +3068,17 @@ function makeDesertRng(seed) {
       L: [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f],
       M: [0x11, 0x1b, 0x15, 0x15, 0x11, 0x11, 0x11],
       N: [0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11],
+      B: [0x1e, 0x11, 0x11, 0x1e, 0x11, 0x11, 0x1e],
+      C: [0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e],
+      D: [0x1c, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1c],
       O: [0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
+      P: [0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10],
+      R: [0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11],
       S: [0x0e, 0x11, 0x10, 0x0e, 0x01, 0x11, 0x0e],
       T: [0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
       U: [0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
       V: [0x11, 0x11, 0x11, 0x11, 0x11, 0x0a, 0x04],
+      X: [0x11, 0x11, 0x0a, 0x04, 0x0a, 0x11, 0x11],
       '%': [0x19, 0x1a, 0x02, 0x04, 0x08, 0x13, 0x03],
       '/': [0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10],
       ':': [0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x00],
@@ -2477,6 +3108,58 @@ function makeDesertRng(seed) {
         cx += advance;
       }
       return cx;
+    }
+
+    function drawWorldText(context, text, x, y, scale, color) {
+      drawHudText(context, text, x, y, scale, color);
+    }
+
+    function drawIntroHowTo() {
+      const node = overlay.querySelector('[data-ccg-howto]');
+      if (!node || !state.intro) return;
+      const cssW = Math.max(280, Math.round(node.clientWidth || 360));
+      const cssH = 250;
+      const dpr = state.dpr || window.devicePixelRatio || 1;
+      const bw = Math.max(1, Math.round(cssW * dpr));
+      const bh = Math.max(1, Math.round(cssH * dpr));
+      if (node.width !== bw || node.height !== bh) {
+        node.width = bw;
+        node.height = bh;
+      }
+      const hctx = node.getContext('2d');
+      if (!hctx) return;
+      hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      hctx.clearRect(0, 0, cssW, cssH);
+      hctx.imageSmoothingEnabled = false;
+      hctx.fillStyle = 'rgba(8, 10, 16, 0.86)';
+      hctx.fillRect(8, 6, cssW - 16, cssH - 12);
+      hctx.strokeStyle = 'rgba(255, 244, 234, 0.85)';
+      hctx.lineWidth = 2;
+      hctx.strokeRect(8, 6, cssW - 16, cssH - 12);
+      const scale = cssW >= 390 ? 3 : 2;
+      const token = 'COLLECT 3 TOKENS';
+      const lineA = 'EXTRA LIFE';
+      const lineB = 'FOR 15 SECONDS';
+      const coin = state.deckCoinSprite;
+      const bar = state.cityChocolateSprite;
+      const icon = Math.round(scale * 16);
+      let y = 22;
+      if (coin && coin.complete && coin.naturalWidth > 8) {
+        const side = icon + 8;
+        hctx.drawImage(coin, Math.round((cssW - side) / 2), y, side, side);
+        y += side + 8;
+      }
+      drawHudText(hctx, token, Math.round((cssW - hudTextWidth(token, scale)) / 2), y, scale, '#fff4ea');
+      y += scale * 7 + 16;
+      if (bar && bar.complete && bar.naturalWidth > 8) {
+        const bh = icon + 10;
+        const bw = Math.max(8, Math.round((bh * bar.naturalWidth) / bar.naturalHeight));
+        hctx.drawImage(bar, Math.round((cssW - bw) / 2), y, bw, bh);
+        y += bh + 8;
+      }
+      drawHudText(hctx, lineA, Math.round((cssW - hudTextWidth(lineA, scale)) / 2), y, scale, '#fff4ea');
+      y += scale * 7 + 6;
+      drawHudText(hctx, lineB, Math.round((cssW - hudTextWidth(lineB, scale)) / 2), y, scale, '#fff4ea');
     }
 
     function hudTextWidth(text, scale) {
@@ -2513,7 +3196,7 @@ function makeDesertRng(seed) {
         : RUNWAY_X + 48;
       if (!state.jungleLifeGranted) {
         state.jungleLifeGranted = true;
-        state.lives = Math.min(MAX_LIVES, (state.lives | 0) + 1);
+        if ((state.lives | 0) < MAX_LIVES) state.lives = (state.lives | 0) + 1;
         state.livesPulseUntil = Date.now() + 900;
         pushInput('jungle_life_bonus');
       }
@@ -2572,6 +3255,55 @@ function makeDesertRng(seed) {
       if (m && m.junglePoof) return;
       const onBike = state.power === 'bike' || state.pendingBike || (m && m.kind !== 'panther');
       if (onBike) beginJungleBikeKick();
+    }
+
+    // Same reverse-mount exit as the jungle bike, then the panther is gone.
+    function beginCityPantherDismount() {
+      const p = state.player;
+      if (!p) return;
+      if (state.mount && state.mount.cityDrop) return;
+      const facing = (state.mount && state.mount.facing) || state.facing || 1;
+      const surf = p._standSurfaceY != null ? p._standSurfaceY : p.y + p.h;
+      const pw = 118;
+      const ph = 56;
+      state.mount = {
+        dir: -1,
+        t: 0,
+        dur: PANTHER_MOUNT_MS,
+        facing,
+        bikeX: p.x + Math.floor(p.w / 2) - Math.floor(pw / 2),
+        bikeY: surf - ph,
+        bikeW: pw,
+        bikeH: ph,
+        surfaceY: surf,
+        kind: 'panther',
+        frames: 3,
+        cityDrop: true,
+      };
+      state.power = null;
+      state.pendingPanther = false;
+      state.pendingBike = false;
+      state.keys.left = false;
+      state.keys.right = false;
+      state.keys.jump = false;
+      p.vx = 0;
+      p.vy = 0;
+      p.h = STAND_H;
+      pushInput('city_panther_off');
+      updateHud();
+    }
+
+    function enforceNoCityPanther() {
+      if (!state.cityOrigin || !state.player) return;
+      const line = state.cityOrigin;
+      state.pickups = (state.pickups || []).filter(
+        (pk) => !(pk.power === 'panther' && pk.x + (pk.w || 0) > line - 8)
+      );
+      const inCity = state.player.x + state.player.w * 0.5 >= line;
+      if (!inCity) return;
+      if (state.mount && state.mount.cityDrop) return;
+      const riding = state.power === 'panther' || (state.mount && state.mount.kind === 'panther');
+      if (riding) beginCityPantherDismount();
     }
 
     function drawHudProgress(hctx, x, y, w, h, progress) {
@@ -2705,6 +3437,9 @@ function makeDesertRng(seed) {
 
       drawHudText(hudCtx, tokenStr, pad, sideY, sideScale, '#f2d56b');
       drawHudText(hudCtx, clock, clockX, timerY, timerScale, low ? '#ff6b4a' : '#ffffff');
+      if (state.timeBonusUntil && Date.now() < state.timeBonusUntil) {
+        drawHudText(hudCtx, '+50', clockX + clockW + 4, timerY, Math.max(2, timerScale - 1), '#ffe08a');
+      }
       {
         const pulse = state.livesPulseUntil && Date.now() < state.livesPulseUntil;
         drawHudText(hudCtx, livesStr, livesX, sideY, sideScale, pulse ? '#ffe08a' : '#9fd0ff');
@@ -2716,7 +3451,9 @@ function makeDesertRng(seed) {
 
     function updateHud() {
       const levelEl = overlay.querySelector('[data-ccg-level]');
-      if (levelEl) levelEl.textContent = LEVELS[state.levelIndex].name;
+      if (levelEl) {
+        levelEl.textContent = state.enteredCity ? 'CITY' : LEVELS[state.levelIndex].name;
+      }
       const tokens = Math.max(0, Math.min(TOKEN_TOTAL, state.tokensGot | 0));
       if (livesEl) livesEl.textContent = 'LIVES ' + state.lives + '/' + MAX_LIVES;
       if (tokenEl) tokenEl.textContent = '% TOKENS ' + tokens + '/' + TOKEN_TOTAL;
@@ -2766,9 +3503,7 @@ function makeDesertRng(seed) {
       retry.hidden = !!opts.hideRetry;
       if (opts.comingSoon) {
         codeEl.hidden = false;
-        codeEl.textContent = isStaticDemo
-          ? 'DEMO CLEAR. No store code in this build.'
-          : 'CODE COMING SOON';
+        codeEl.textContent = 'CODE COMING SOON';
       } else if (opts.code) codeEl.textContent = opts.code;
       if (opts.checkoutUrl) {
         apply.href = opts.checkoutUrl;
@@ -2919,11 +3654,7 @@ function makeDesertRng(seed) {
       const codeEl = overlay.querySelector('[data-ccg-intro-code]');
       if (codeEl) codeEl.textContent = '????-????';
       const beat = overlay.querySelector('[data-ccg-intro-beat]');
-      if (beat) {
-        beat.textContent = isStaticDemo
-          ? 'BEAT THE LEVEL. DEMO MODE.'
-          : `BEAT THE LEVEL. WIN ${state.percentOff || offerPercent}% OFF.`;
-      }
+      if (beat) beat.textContent = `BEAT THE LEVEL. WIN ${state.percentOff || offerPercent}% OFF.`;
       const triesEl = overlay.querySelector('[data-ccg-intro-tries]');
       if (triesEl) triesEl.textContent = `YOU HAVE ${state.lives > 0 ? state.lives : MAX_LIVES} TRIES`;
       state.tokenGot = false;
@@ -2953,7 +3684,7 @@ function makeDesertRng(seed) {
       state.session = null;
       if (!apiBase) return { ok: true };
       try {
-        const res = await demoNoNetwork(apiBase + '/start', {
+        const res = await fetch(apiBase + '/start', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -2991,7 +3722,7 @@ function makeDesertRng(seed) {
         return;
       }
       try {
-        const res = await demoNoNetwork(apiBase + '/replay', {
+        const res = await fetch(apiBase + '/replay', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -3005,7 +3736,7 @@ function makeDesertRng(seed) {
       }
     }
 
-    /** TEMPORARY DEMO. Drop the fresh run at the jungle start. Remove with DEMO_SKIP_TO_JUNGLE. */
+    /** TEMPORARY TEST. Drop the fresh run at the jungle start. Remove with DEMO_STAGE_SKIPS. */
     function demoPlaceAtJungle() {
       const jungleAt = state.jungleOrigin || (state.blend && state.blend.end) || 0;
       state.enteredJungle = true;
@@ -3022,8 +3753,8 @@ function makeDesertRng(seed) {
       p.vx = 0;
       p.vy = 0;
       p.onGround = true;
-      state.camsX = Math.max(0, Math.min(camMaxX(), p.x - viewW() * 0.35));
-      state.camsY = 0;
+      state.camsX = Math.max(0, Math.min(camMaxX(), p.x - worldViewW() * 0.35));
+      state.camsY = groundCamRest(state.groundY);
     }
 
     async function startRun(freshLives) {
@@ -3037,9 +3768,17 @@ function makeDesertRng(seed) {
       state.tokenGot = false;
       state.tokensGot = 0;
       state.jungleTokenGot = false;
+      state.jungleBlockCoin = null;
+      state.sewerTokenGot = false;
+      state.sewerBlockCoin = null;
       state._resetClearsTokens = true;
       state.jungleLifeGranted = false;
+      state.cityLifeGranted = false;
       state.enteredJungle = false;
+      state.enteredCity = false;
+      state.cityTimeBonus = false;
+      state.cityDown = false;
+      state.citySlide = null;
       state.livesPulseUntil = 0;
       // Draft/debug only: ?stage=2 requires data-ccps1-debug="1" on the root
       // (production builds must not ship that attribute).
@@ -3052,6 +3791,7 @@ function makeDesertRng(seed) {
           const q = new URLSearchParams(window.location.search || '');
           const stageQ = q.get('stage');
           if (stageQ === '2' || stageQ === 'jungle') bootLevel = 1;
+          if (stageQ === '3' || stageQ === 'city') state._bootCity = true;
         }
       } catch (_) {}
       state.levelIndex = bootLevel;
@@ -3064,10 +3804,18 @@ function makeDesertRng(seed) {
       resize();
       buildLevel(bootLevel);
       resetPlayer();
-      // TEMPORARY DEMO: only Skip to Jungle sets this. Normal START leaves it unset.
-      if (DEMO_SKIP_TO_JUNGLE && state._demoSkipJungle) {
+      // TEMPORARY TEST: Skip to Jungle sets this. Normal START leaves it unset.
+      if (DEMO_STAGE_SKIPS && state._demoSkipJungle) {
         state._demoSkipJungle = false;
         demoPlaceAtJungle();
+      }
+      if (state._bootCity) {
+        state._bootCity = false;
+        // Same entry as walking through the jungle gate: jungle already counted, fresh city clock.
+        state.enteredJungle = true;
+        state.jungleLifeGranted = true;
+        state.cityLifeGranted = true;
+        placePlayerOnCityStreet();
       }
       state.running = true;
       state.lastTs = 0;
@@ -3086,7 +3834,7 @@ function makeDesertRng(seed) {
     async function reportDeath() {
       if (!apiBase || !state.session) return;
       try {
-        const res = await demoNoNetwork(apiBase + '/complete', {
+        const res = await fetch(apiBase + '/complete', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -3128,7 +3876,7 @@ function makeDesertRng(seed) {
         dur: 1300,
         rise: 0,
         fromY: p.y,
-        toY: state.groundY - p.h,
+        toY: state.enteredCity ? p.y : state.groundY - p.h,
         poleX: f.x - Math.round(p.w * 0.35),
       };
       p.vx = 0;
@@ -3149,6 +3897,13 @@ function makeDesertRng(seed) {
       p.vy = 0;
       p.onGround = u >= 1;
       if (u >= 1 && !state.fireworks && !state._won) startFireworks();
+    }
+
+    // The man-cave ending replaces this body later. The door calls it once
+    // he has walked into the light and the screen has faded.
+    function playEnderScene() {
+      if (state.fireworks || state._won) return;
+      startFireworks();
     }
 
     function startFireworks() {
@@ -3206,9 +3961,7 @@ function makeDesertRng(seed) {
       state.running = false;
       state.cutscene = null;
       const winTitle = 'YOU WIN!';
-      const winMsg = isStaticDemo
-        ? 'DEMO CLEAR. No store code in this build.'
-        : 'NEXT LEVEL COMING SOON';
+      const winMsg = 'NEXT LEVEL COMING SOON';
       const winOpts = { comingSoon: true, hideRetry: true, backToSelect: true, smallMsg: true };
       if (!apiBase) {
         showPanel(winTitle, winMsg, winOpts);
@@ -3221,7 +3974,7 @@ function makeDesertRng(seed) {
         codeEl.textContent = '????-????';
       }
       try {
-        const res = await demoNoNetwork(apiBase + '/complete', {
+        const res = await fetch(apiBase + '/complete', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -3260,6 +4013,8 @@ function makeDesertRng(seed) {
       if (!p) return;
       // Strip powers; death only fires when there was nothing left to lose
       state.power = null;
+      state.chocolateGlow = false;
+      state.chocolateUntil = 0;
       state.mount = null;
       state.pendingBike = false;
       state.jumpAnim = null;
@@ -3289,8 +4044,8 @@ function makeDesertRng(seed) {
       d.y += d.vy * scale;
       d.flip = (d.flip || 0) + dt * 0.025;
       // Keep camera roughly on the fall
-      state.camsX = Math.max(0, Math.min(camMaxX(), d.x - viewW() * 0.35));
-      if (d.y > viewH() + (state.camsY || 0) + 100) {
+      state.camsX = Math.max(0, Math.min(camMaxX(), d.x - worldViewW() * 0.35));
+      if (d.y > worldViewH() + (state.camsY || 0) + 100) {
         d.finishing = true;
         finishPlayerDeath(d.reason);
       }
@@ -3311,8 +4066,17 @@ function makeDesertRng(seed) {
       }
       // jungleOrigin is set as soon as the world is built, even in the desert.
       // Only a death after the player has actually entered the jungle resumes there.
+      const diedInCity = !DESERT_ONLY && !!state.enteredCity;
       const diedInJungle = !DESERT_ONLY && !!state.enteredJungle;
-      if (diedInJungle) {
+      if (diedInCity) {
+        buildDesertLevel();
+        resetPlayer();
+        placePlayerOnCityStreet({ freshClock: false });
+        state.enteredJungle = true;
+        state.power = null;
+        state.mount = null;
+        state.pendingBike = false;
+      } else if (diedInJungle) {
         const jungleAt = state.jungleOrigin || (state.blend && state.blend.end) || 0;
         buildDesertLevel();
         state.enteredJungle = true;
@@ -3328,8 +4092,8 @@ function makeDesertRng(seed) {
             ? state.finish.x - jungleAt
             : RUNWAY_X + 48;
           state.player.x = jungleAt + 70;
-          state.camsX = Math.max(0, Math.min(camMaxX(), state.player.x - viewW() * 0.35));
-          state.camsY = 0;
+          state.camsX = Math.max(0, Math.min(camMaxX(), state.player.x - worldViewW() * 0.35));
+          state.camsY = groundCamRest(state.groundY);
           state.power = null;
           state.mount = null;
           state.pendingBike = false;
@@ -3342,7 +4106,7 @@ function makeDesertRng(seed) {
         resetPlayer();
         state.player.x = 70;
         state.camsX = 0;
-        state.camsY = 0;
+        state.camsY = groundCamRest(state.groundY);
       }
       state.running = true;
       await beginSession();
@@ -3352,7 +4116,32 @@ function makeDesertRng(seed) {
 
     function loseTry(reason) {
       if (state.cutscene || state.death || state.banner) return;
+      if (reason !== 'timeout' && takeChocolateHit()) return;
       beginPlayerDeath(reason);
+    }
+
+    // The 15s chocolate glow runs out without a hit. The bonus life leaves with it.
+    function expireChocolate() {
+      if (!state.chocolateGlow) return;
+      if (Date.now() < (state.chocolateUntil || 0)) return;
+      state.chocolateGlow = false;
+      state.chocolateUntil = 0;
+      state.lives = Math.max(1, (state.lives | 0) - 1);
+      pushInput('chocolate_expired');
+      updateHud();
+    }
+
+    // One extra hit. The glow and the bonus life go; the skateboard stays.
+    function takeChocolateHit() {
+      if (!state.chocolateGlow) return false;
+      if (state.cutscene || state.death || state.banner) return false;
+      state.chocolateGlow = false;
+      state.chocolateUntil = 0;
+      state.lives = Math.max(0, (state.lives | 0) - 1);
+      state.invulnUntil = Date.now() + INVULN_MS;
+      pushInput('chocolate_lost');
+      updateHud();
+      return true;
     }
 
     function losePower() {
@@ -3360,6 +4149,7 @@ function makeDesertRng(seed) {
       const wasPanther = state.power === 'panther';
       const p = state.player;
       state.power = null;
+      state.skateRide = null;
       state.mount = null;
       state.pendingBike = false;
       state.pendingPanther = false;
@@ -3439,20 +4229,114 @@ function makeDesertRng(seed) {
       const isPanther = box.power === 'panther';
       const pw = isPanther ? 150 : isBike ? 118 : 56;
       const ph = isPanther ? 70 : isBike ? 56 : 28;
+      const fromBlock = isHeadbuttBox(box);
+      const player = state.player;
+      let dir = 1;
+      if (player && player.x + player.w * 0.5 > box.x + box.w * 0.5) dir = -1;
       state.pickups.push({
-        x: box.x + Math.floor((box.w - pw) / 2),
-        y: cloudBobY(box) - 16,
+        x: box.x + (box.w - pw) / 2,
+        y: fromBlock ? box.y : cloudBobY(box) - 16,
         w: pw,
         h: ph,
-        vx: 2.6,
-        vy: -7.2,
+        vx: fromBlock ? dir * 1.25 : 2.6,
+        vy: fromBlock ? 0 : -7.2,
         power: box.power,
         life: 0,
         grounded: false,
         glow: true,
-        slide: 1,
+        slide: fromBlock ? 0 : 1,
         surfaceY: state.groundY,
+        phase: fromBlock ? 'rise' : 'loose',
+        riseT: 0,
+        blockTop: box.y,
+        rowId: box.rowId || null,
       });
+    }
+
+    function headbuttRowTopAt(rowId, x, w) {
+      if (!rowId) return null;
+      const cx = x + w * 0.5;
+      let top = null;
+      for (const b of state.boxes || []) {
+        if (!b || b.rowId !== rowId) continue;
+        if (cx >= b.x - 6 && cx <= b.x + b.w + 6) top = b.y;
+      }
+      return top;
+    }
+
+    function pickupHitsWall(pk, nx) {
+      const feet = pk.y + pk.h;
+      const head = pk.y + pk.h * 0.35;
+      let stop = null;
+      for (const s of state.solids || []) {
+        if (!s) continue;
+        const face =
+          s.kind === 'rock' ||
+          s.kind === 'barrel' ||
+          s.kind === 'treasure' ||
+          s.kind === 'stone-head' ||
+          s.kind === 'mesa' ||
+          s.kind === 'ship-wall';
+        if (!face) continue;
+        if (feet <= s.y + 6) continue;
+        if (head >= s.y + s.h) continue;
+        if (nx + pk.w <= s.x || nx >= s.x + s.w) continue;
+        const at = pk.vx >= 0 ? s.x - pk.w : s.x + s.w;
+        if (stop == null) stop = at;
+        else if (pk.vx >= 0) stop = Math.min(stop, at);
+        else stop = Math.max(stop, at);
+      }
+      if (stop != null) return stop;
+      if (nx < 0) return 0;
+      return null;
+    }
+
+    // Highest walkable top under the pickup. Ground if nothing else holds it.
+    function pickupGroundAt(pk) {
+      const feet = pk.y + pk.h;
+      let best = state.groundY;
+      for (const s of state.solids || []) {
+        if (!s) continue;
+        const top =
+          s.kind === 'rock' ||
+          s.kind === 'barrel' ||
+          s.kind === 'treasure' ||
+          s.kind === 'stone-head' ||
+          s.kind === 'mesa' ||
+          s.kind === 'ship-deck' ||
+          s.kind === 'ship-stern-deck';
+        if (!top) continue;
+        if (pk.x + pk.w <= s.x + 2 || pk.x >= s.x + s.w - 2) continue;
+        if (s.y > feet + 6) continue;
+        if (s.y < feet - pk.h * 0.5) continue;
+        if (s.y < best) best = s.y;
+      }
+      return best;
+    }
+
+    function pickupLandSurface(pk, scale, ground) {
+      const feet = pk.y + pk.h;
+      const prevFeet = feet - pk.vy * (scale || 1);
+      let best = null;
+      const consider = (y, x0, x1) => {
+        if (pk.x + pk.w <= x0 + 2 || pk.x >= x1 - 2) return;
+        if (prevFeet <= y + 10 && feet >= y - 2 && (best == null || y < best)) best = y;
+      };
+      consider(ground, -1e9, 1e9);
+      for (const s of state.solids || []) {
+        if (!s) continue;
+        if (
+          s.kind !== 'rock' &&
+          s.kind !== 'barrel' &&
+          s.kind !== 'treasure' &&
+          s.kind !== 'stone-head' &&
+          s.kind !== 'mesa'
+        ) {
+          continue;
+        }
+        consider(s.y, s.x, s.x + s.w);
+      }
+      return best;
     }
 
     function nextLevel() {
@@ -3567,7 +4451,7 @@ function makeDesertRng(seed) {
         p.y = state.groundY - p.h;
         p.onGround = true;
         state.facing = 1;
-        state.camsX = Math.max(0, Math.min(camMaxX(), p.x - viewW() * 0.4));
+        state.camsX = Math.max(0, Math.min(camMaxX(), p.x - worldViewW() * 0.4));
         if (p.x + p.w >= cs.planeX - 8) {
           cs.phase = 'board';
           cs.t = 0;
@@ -3585,7 +4469,7 @@ function makeDesertRng(seed) {
         }
       } else if (cs.phase === 'roll') {
         cs.planeX += 2.4 * scale;
-        state.camsX = Math.max(0, Math.min(camMaxX(), cs.planeX - viewW() * 0.45));
+        state.camsX = Math.max(0, Math.min(camMaxX(), cs.planeX - worldViewW() * 0.45));
         if (cs.t > 700) {
           cs.phase = 'fly';
           cs.t = 0;
@@ -3594,7 +4478,7 @@ function makeDesertRng(seed) {
         cs.planeX += (3.2 + cs.t / 400) * scale;
         cs.planeY -= (1.1 + cs.t / 900) * scale;
         cs.angle = Math.min(0.35, cs.t / 1800);
-        state.camsX = Math.max(0, Math.min(camMaxX(), cs.planeX - viewW() * 0.5));
+        state.camsX = Math.max(0, Math.min(camMaxX(), cs.planeX - worldViewW() * 0.5));
         if (cs.t > 1600) {
           state.cutscene = null;
           onWin();
@@ -3886,8 +4770,12 @@ function makeDesertRng(seed) {
       ctx.restore();
     }
 
+    function isHeadbuttBox(box) {
+      return !!box && (box.kind === 'jungle-block' || box.kind === 'desert-block');
+    }
+
     function hitBox(box, p) {
-      if (box.hit) return;
+      if (!box || isHeadbuttBox(box) || box.kind === 'cloud' || box.hit) return;
       const by = cloudBobY(box);
       const rising = p.vy < 0;
       const headPad = Math.max(22, Math.floor(p.h * 0.18));
@@ -3900,11 +4788,9 @@ function makeDesertRng(seed) {
       ) {
         box.hit = true;
         box.bounce = 10;
-        // One-way clouds: the underside still counts as a hit, but a rising
-        // player passes through instead of being bounced back down.
-        if (!box.platform) p.vy = 2.4;
+        p.vy = 2.4;
         if (box.power) spawnPickup(box);
-        pushInput(box.kind === 'cloud' ? 'cloud' : 'box');
+        pushInput('box');
       }
     }
 
@@ -3976,6 +4862,117 @@ function makeDesertRng(seed) {
           });
         }
       }
+      resolveJungleBlockWalls(p, prevX);
+    }
+
+    function solidTopY(box) {
+      return box.kind === 'cloud' ? cloudBobY(box) : box.y;
+    }
+
+    function solidNeighbor(box, side) {
+      const by = solidTopY(box);
+      for (const o of state.boxes || []) {
+        if (!o || o === box) continue;
+        if (!isHeadbuttBox(o) && o.kind !== 'cloud') continue;
+        if (Math.abs(solidTopY(o) - by) > 12) continue;
+        if (side === 'left' && Math.abs(o.x + o.w - box.x) <= 22) return true;
+        if (side === 'right' && Math.abs(o.x - (box.x + box.w)) <= 22) return true;
+      }
+      return false;
+    }
+
+    function resolveJungleBlockWalls(p, prevX) {
+      const feet = p.y + p.h;
+      const head = p.y;
+      const prevL = prevX;
+      const prevR = prevX + p.w;
+      for (const box of state.boxes || []) {
+        if (!box || (!isHeadbuttBox(box) && box.kind !== 'cloud')) continue;
+        const top = solidTopY(box);
+        const bottom = top + box.h;
+        // Standing on the top, or meeting the underside: not a side.
+        if (feet <= top + 16) continue;
+        if (head >= bottom - 12) continue;
+        if (p.x + p.w <= box.x || p.x >= box.x + box.w) continue;
+        if (prevR <= box.x + 1.5 && !solidNeighbor(box, 'left')) {
+          p.x = box.x - p.w;
+          p.vx = 0;
+          p._blockedH = true;
+        } else if (prevL >= box.x + box.w - 1.5 && !solidNeighbor(box, 'right')) {
+          p.x = box.x + box.w;
+          p.vx = 0;
+          p._blockedH = true;
+        }
+      }
+    }
+
+    // One underside hit. Greatest horizontal overlap wins; a tie goes to the
+    // block whose center is closer to his. Does not move him sideways.
+    function chooseHeadbutt(p, prevY, rects) {
+      if (!p || p.vy >= 0 || !rects || !rects.length) return null;
+      const center = p.x + p.w * 0.5;
+      const headPad = Math.max(28, Math.floor((p.h || STAND_H) * 0.28));
+      let best = null;
+      for (const r of rects) {
+        if (!r) continue;
+        const overlap = Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x);
+        if (overlap <= 0) continue;
+        const bottom = r.y + r.h;
+        // Any rise that reaches the underside, including a step that jumps the thin band.
+        const reached = p.y <= bottom + headPad && p.y + p.h > r.y && prevY >= bottom - headPad && prevY > p.y;
+        if (!reached) continue;
+        const dist = Math.abs(center - (r.x + r.w * 0.5));
+        if (
+          !best ||
+          overlap > best.overlap + 0.25 ||
+          (overlap >= best.overlap - 0.25 && dist < best.dist)
+        ) {
+          best = { r, overlap, dist };
+        }
+      }
+      if (!best) return null;
+      p.y = best.r.y + best.r.h;
+      p.vy = 2.4 * cityBodyK();
+      // A stacked duplicate occupies the same underside. Mark every one of
+      // them, and let the one that holds the prize release it.
+      for (const r of rects) {
+        if (!r) continue;
+        const overlap = Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x);
+        if (overlap < best.overlap - 1) continue;
+        const bottom = r.y + r.h;
+        if (Math.abs(bottom - (best.r.y + best.r.h)) > 6) continue;
+        const owner = r.box || r.block;
+        if (!owner || owner._bonked) continue;
+        owner._bonked = true;
+        owner.hit = true;
+        owner.lit = true;
+        owner.bounce = 8;
+        if (r.block) r.block.bump = CITY_HEADBUTT_BUMP;
+        if (r.onReward) r.onReward(owner);
+      }
+      return best.r;
+    }
+
+    function bonkJungleBlocks(p, prevY) {
+      const rects = [];
+      for (const box of state.boxes || []) {
+        if (!box || (!isHeadbuttBox(box) && box.kind !== 'cloud')) continue;
+        const top = solidTopY(box);
+        rects.push({
+          x: box.x,
+          y: top,
+          w: box.w,
+          h: box.h,
+          box,
+          onReward(owner) {
+            if (owner.power === 'chocolate') spawnWorldChocolate(owner);
+            else if (owner.power === 'token') spawnJungleToken(owner);
+            else if (owner.power) spawnPickup(owner);
+            pushInput(owner.kind === 'cloud' ? 'cloud' : 'box');
+          },
+        });
+      }
+      chooseHeadbutt(p, prevY, rects);
     }
 
     /** Y landings: mesa one-way tops, rock/barrel tops, cloud tops. */
@@ -4041,9 +5038,8 @@ function makeDesertRng(seed) {
           }
         }
       }
-      // One-way cloud tops. Feet must cross the bobbing top this frame, so a
-      // rising pass-through does not stick, and walking off the side falls.
-      if (!dropThrough && p.vy >= 0) {
+      // Cloud tops are solid floors. Down does not drop through them.
+      if (p.vy >= 0) {
         const feet = p.y + p.h;
         const prevFeet = feet - p.vy * (scale || 1);
         for (const box of state.boxes) {
@@ -4062,12 +5058,146 @@ function makeDesertRng(seed) {
           }
         }
       }
+      // Stone headbutt blocks: standable tops, no crouch drop-through.
+      if (p.vy >= 0) {
+        const feet = p.y + p.h;
+        const prevFeet = feet - p.vy * (scale || 1);
+        for (const box of state.boxes || []) {
+          if (!isHeadbuttBox(box)) continue;
+          if (p.x + p.w <= box.x + 1 || p.x >= box.x + box.w - 1) continue;
+          const top = box.y;
+          const slop = 18 + Math.abs(p.vy) * (scale || 1);
+          if (prevFeet <= top + 8 && feet >= top - 2 && feet <= top + slop) {
+            p.y = top - p.h;
+            p.vy = 0;
+            p.onGround = true;
+            landed = true;
+            p._standSurfaceY = top;
+            break;
+          }
+        }
+      }
       return landed;
     }
 
     function tickFinale(dt) {
       if (state.flagSlide) updateFlagSlide(dt);
       if (state.fireworks) updateFireworks(dt);
+    }
+
+    // Ease toward the shared standing rest. Jumps do not change restCam.
+    function applyVerticalCamera(scale, restCam) {
+      const rest = restCam == null ? 0 : restCam;
+      const cur = state.camsY || 0;
+      if (Math.abs(rest - cur) < 0.15) {
+        state.camsY = rest;
+        return;
+      }
+      const easeBase = 0.7;
+      const ease = 1 - Math.pow(easeBase, scale);
+      state.camsY = cur + (rest - cur) * Math.min(1, ease * 1.3);
+      if (Math.abs(rest - state.camsY) < 0.15) state.camsY = rest;
+    }
+
+    function updateSkateRide(p, dt) {
+      let r = state.skateRide;
+      if (!r) r = state.skateRide = { phase: 'coast', frame: 0, t: 0, speed: p.vx || 0, wasPressing: false };
+      const left = !!state.keys.left;
+      const right = !!state.keys.right;
+      const pressing = left !== right;
+      const dir = right ? 1 : left ? -1 : 0;
+      const frameMs = 75;
+      if (r.phase === 'pickup') {
+        r.t += dt;
+        r.frame = Math.min(5, Math.floor(r.t / frameMs));
+        p.vx = 0;
+        r.speed = 0;
+        if (r.t >= frameMs * 6) {
+          r.phase = 'coast';
+          r.frame = 0;
+          r.t = 0;
+        }
+        return;
+      }
+      if (r.phase === 'land') {
+        // Kickflip already played. A direction that is still held coasts. It does not push again.
+        r.phase = 'coast';
+        r.frame = 0;
+        r.t = 0;
+        r.wasPressing = pressing;
+        if (pressing) {
+          r.pushDir = dir;
+          r.speed = dir * SKATE_SPEED * cityBodyK();
+          state.facing = dir > 0 ? 1 : -1;
+        }
+        p.vx = r.speed || 0;
+        return;
+      }
+      if (!p.onGround) {
+        if (r.phase !== 'kick') {
+          r.phase = 'kick';
+          r.t = 0;
+          r.airMs = 1020;
+        }
+        r.t += dt;
+        const u = Math.max(0, Math.min(0.999, r.t / (r.airMs || 1020)));
+        r.frame = Math.min(10, Math.floor(u * 11));
+        return;
+      }
+      if (r.phase === 'kick') {
+        r.phase = 'land';
+        r.frame = 11;
+        p.vx = r.speed || 0;
+        return;
+      }
+      const full = SKATE_SPEED * cityBodyK();
+      const pushFrames = 8;
+      const pushMs = frameMs * pushFrames;
+      if (pressing) {
+        const turned = r.wasPressing && r.pushDir !== dir;
+        const fresh = !r.wasPressing || turned;
+        if (fresh) {
+          r.phase = 'push';
+          r.frame = 0;
+          r.t = 0;
+          r.pushDir = dir;
+          r.pushFrom = r.speed || 0;
+        }
+        r.wasPressing = true;
+        if (r.phase === 'push') {
+          r.t += dt;
+          if (r.t >= pushMs) {
+            r.phase = 'coast';
+            r.frame = 0;
+            r.t = 0;
+            r.speed = dir * full;
+          } else {
+            r.frame = Math.min(pushFrames - 1, Math.floor(r.t / frameMs));
+            const u = r.t / pushMs;
+            const from = r.pushFrom || 0;
+            r.speed = from + (dir * full - from) * u;
+          }
+        } else {
+          r.phase = 'coast';
+          r.frame = 0;
+          r.speed = dir * full;
+        }
+        p.vx = r.speed;
+        state.facing = dir > 0 ? 1 : -1;
+        return;
+      }
+      r.wasPressing = false;
+      r.phase = 'coast';
+      r.frame = 0;
+      // Full skate speed reaches 0 in 0.2s. Shorter leftovers stop sooner.
+      const stopMs = 200;
+      const decel = (full * dt) / stopMs;
+      const speed = r.speed || 0;
+      if (Math.abs(speed) <= decel) r.speed = 0;
+      else r.speed = speed - Math.sign(speed) * decel;
+      p.vx = r.speed;
+      if (r.speed > 0.2) state.facing = 1;
+      else if (r.speed < -0.2) state.facing = -1;
     }
 
     function step(dt) {
@@ -4088,6 +5218,7 @@ function makeDesertRng(seed) {
       }
 
       const scale = Math.min(2, dt / 16.67);
+      state._stepDt = dt;
 
       // Player death: bounce, flip, fall; freeze enemies and input
       if (state.death) {
@@ -4097,7 +5228,7 @@ function makeDesertRng(seed) {
         return;
       }
 
-      if (levelLeftMs() <= 0) {
+      if (!state.doorPhase && levelLeftMs() <= 0) {
         loseTry('timeout');
         return;
       }
@@ -4112,6 +5243,7 @@ function makeDesertRng(seed) {
         if (state.bikePoof.t >= state.bikePoof.dur) state.bikePoof = null;
       }
       if (state.enteredJungle) enforceNoJungleBike();
+      enforceNoCityPanther();
 
       // Quick mount / dismount (0.3-0.4s). Bike still; walk input ignored.
       if (state.mount) {
@@ -4137,7 +5269,7 @@ function makeDesertRng(seed) {
             if (!state.usedPowers.includes(kind)) state.usedPowers.push(kind);
             pushInput('power_' + kind);
             updateHud();
-          } else if (m.junglePoof) {
+          } else if (m.junglePoof || m.cityDrop) {
             const surf = m.surfaceY != null ? m.surfaceY : g;
             state.bikePoof = {
               x: m.bikeX,
@@ -4149,6 +5281,8 @@ function makeDesertRng(seed) {
             };
             state.power = null;
             state.pendingBike = false;
+            state.pendingPanther = false;
+            p.h = STAND_H;
             p.y = surf - p.h;
             p.x = m.facing >= 0 ? m.bikeX - p.w + 8 : m.bikeX + m.bikeW - 8;
           } else {
@@ -4196,7 +5330,7 @@ function makeDesertRng(seed) {
             sc.vx = -Math.abs(sc.vx);
           }
         });
-        state.camsX = Math.max(0, p.x - viewW() * 0.35);
+        state.camsX = clampCityCamX(Math.max(0, p.x - worldViewW() * 0.35));
         return;
       }
 
@@ -4337,8 +5471,9 @@ function makeDesertRng(seed) {
           p.ducking = false;
           p.h = STAND_H;
         }
+        applyCityBody(p);
         const spd = speedNow();
-        if (state.flagSlide) {
+        if (state.flagSlide || (state.doorPhase && state.doorPhase !== 'prompt')) {
           p.vx = 0;
           p.vy = 0;
         } else {
@@ -4386,6 +5521,8 @@ function makeDesertRng(seed) {
         }
         // Latch clears when button released and buffer expired (allows next press)
         if (!state.keys.jump && !hasJumpBuffer()) state.jumpLatch = false;
+        if (state.power === 'skate') updateSkateRide(p, dt);
+        else state.skateRide = null;
 
         // Airborne foot-jump sheet while rising (already launched)
         if (state.jumpAnim && state.jumpAnim.landedT == null && !state.power) {
@@ -4417,14 +5554,22 @@ function makeDesertRng(seed) {
         }
 
         {
-          p.vy += GRAV * scale;
+          p.vy += GRAV * scale * cityBodyK();
           // Axis-separated: X + walls, then Y + landings (no side-push jitter)
           const prevX = p.x;
           const prevY = p.y;
+          if (state.citySlide) {
+            p.vx = 0;
+            p.vy = 0;
+          }
+          stepCityVan(dt, scale);
           p.x += p.vx * scale;
           if (p.x < 0) p.x = 0;
           resolveWallsX(p, prevX);
+          resolveCityWalls(p, prevX);
           p.y += p.vy * scale;
+          bonkJungleBlocks(p, prevY);
+          const vyBeforeLand = p.vy;
 
           p._cloudRide = null;
           let landed = resolveSolids(p, scale);
@@ -4453,6 +5598,9 @@ function makeDesertRng(seed) {
               p._standSurfaceY = o.y;
             }
           }
+          if (!landed && state.cityOrigin && p.x + p.w * 0.5 >= state.cityOrigin - 8) {
+            landed = resolveCityLand(p, prevY);
+          }
           if (!landed) {
             if (p.y + p.h >= g) {
               p.y = g - p.h;
@@ -4461,6 +5609,12 @@ function makeDesertRng(seed) {
               p._standSurfaceY = g;
             } else p.onGround = false;
           }
+          if (state.power === 'skate') updateSkateTilt(p, dt);
+          // Stomp checks run after landing resolves vy to 0; keep approach vy for one frame.
+          if (vyBeforeLand > 0.2) p._stompVy = vyBeforeLand;
+          else if (p.vy > 0.2) p._stompVy = p.vy;
+          else if (!p.onGround) p._stompVy = 0;
+
           if (state._colLog && state._colLog.active) {
             state._colLog.frames.push({
               frame: state._colLog.frame,
@@ -4528,56 +5682,34 @@ function makeDesertRng(seed) {
         }
       }
 
-      if (!state.fireworks && state.cityCut && p.x + p.w > state.cityCut - 4) {
+      if (!state.cityOrigin && !state.fireworks && state.cityCut && p.x + p.w > state.cityCut - 4) {
         p.x = state.cityCut - 4 - p.w;
         p.vx = 0;
       }
-      state.camsX = Math.max(0, Math.min(camMaxX(), p.x - viewW() * 0.35));
-      // Vertical camera  -  hard lock at camsY 0 until the head reaches the painted
-      // desert mountain crest (near the top of the playfield). Below that line the
-      // camera never scrolls. Once past the ridge: HARD clamp upward so the head
-      // never rises above the crest; smooth lerp only when returning toward 0.
-      {
-        const vh = viewH();
-        const gY = state.groundY;
-        const headLine = vh * CAM_MOUNTAIN_HEAD_FRAC; // mountain crest band
-        state._camMountainLine = headLine;
-        const bikeAir = state.power === 'bike' && !p.onGround;
-        const pitch = bikeAir ? bikeJumpPitch() : 0;
-        const pitchLift = bikeAir ? Math.sin(Math.abs(pitch)) * Math.max(p.w, 96) * 0.9 : 0;
-        const spriteTop = p.y - pitchLift;
-
-        // Track whether grounded on a low surface (debug / proofs only)
-        const lowSurfaceCut = gY - (MESA_TIER_H * 0.85);
-        if (p.onGround) {
-          const surfaceY =
-            p._mesaSurface != null ? p._mesaSurface : p.y + p.h;
-          state._camFromLow = surfaceY >= lowSurfaceCut - 1;
+      state.camsX = clampCityCamX(Math.max(0, Math.min(camMaxX(), p.x - worldViewW() * 0.35)));
+      const standY = updateStandCameraAnchor(p);
+      if (shipFollowActive(p)) {
+        state._shipCamEase = true;
+        if (p._shipDeck || p._shipStern) state._shipCamOnDeck = true;
+        easeShipCam(shipCamRest(p), dt);
+      } else if (state._shipCamEase) {
+        state._shipCamOnDeck = false;
+        state._shipCamHold = null;
+        const feet = p.y + p.h;
+        if (feet > (state._standCamY == null ? -1e9 : state._standCamY) + 1) state._standCamY = feet;
+        const back = standCamRest(state._standCamY);
+        easeShipCam(back, dt);
+        if (Math.abs((state.camsY || 0) - back) < 0.35) {
+          state.camsY = back;
+          state._shipCamEase = false;
         }
-        if (state._camFromLow == null) state._camFromLow = true;
-
-        // camsY that places the head exactly on the mountain crest line
-        const trackY = spriteTop - headLine;
-        const cur = state.camsY || 0;
-        let wantY = 0;
-        if (trackY < 0) {
-          wantY = trackY; // follow as far as needed  -  head must not leave the top
-        }
-        if (wantY > 0) wantY = 0;
-
-        if (wantY === 0 && (cur === 0 || cur > -0.5)) {
-          state.camsY = 0; // hard lock below the crest
-        } else if (wantY < cur - 0.01) {
-          // Rising past the crest: snap immediately (no lerp lag)
-          state.camsY = wantY;
-        } else {
-          // Returning toward ground: smooth ease back to 0
-          const easeBase = 0.7;
-          const ease = 1 - Math.pow(easeBase, scale);
-          state.camsY = cur + (wantY - cur) * Math.min(1, ease * 1.3);
-          if (Math.abs(wantY - state.camsY) < 0.15) state.camsY = wantY;
-          if (wantY === 0 && state.camsY > -0.5) state.camsY = 0;
-        }
+      } else {
+        state._shipCamHold = null;
+        state._shipCamOnDeck = false;
+        let camRest = standCamRest(standY);
+        if (cityCameraActive()) camRest = clampCityCam(camRest);
+        applyVerticalCamera(scale, camRest);
+        if (cityCameraActive()) state.camsY = clampCityCam(state.camsY || 0);
       }
 
       state.boxes.forEach((box) => {
@@ -4587,6 +5719,70 @@ function makeDesertRng(seed) {
 
       state.pickups.forEach((pk) => {
         pk.life = (pk.life || 0) + dt;
+        if (pk.phase === 'rise') {
+          pk.riseT = (pk.riseT || 0) + dt;
+          const u = Math.max(0, Math.min(1, pk.riseT / 480));
+          const e = u * u * (3 - 2 * u);
+          pk.y = pk.blockTop - pk.h * e;
+          pk.vy = 0;
+          pk.grounded = false;
+          if (u >= 1) {
+            pk.phase = 'row';
+            pk.y = pk.blockTop - pk.h;
+          }
+          return;
+        }
+        if (pk.phase === 'row') {
+          const nx = pk.x + pk.vx * scale;
+          const top = headbuttRowTopAt(pk.rowId, nx, pk.w);
+          pk.grounded = false;
+          pk.vy = 0;
+          if (top == null) {
+            pk.phase = 'fall';
+            pk.x = nx;
+          } else {
+            pk.x = nx;
+            pk.y = top - pk.h;
+          }
+          return;
+        }
+        if (pk.phase === 'fall') {
+          pk.vy += GRAV * 0.55 * scale;
+          const nx = pk.x + pk.vx * scale;
+          const wall = pickupHitsWall(pk, nx);
+          pk.x = wall == null ? nx : wall;
+          if (wall != null) pk.vx = 0;
+          pk.y += pk.vy * scale;
+          const surface = pickupLandSurface(pk, scale, g);
+          if (surface != null) {
+            pk.y = surface - pk.h;
+            pk.vy = 0;
+            pk.grounded = true;
+            pk.surfaceY = surface;
+            pk.phase = 'ground';
+          }
+          return;
+        }
+        if (pk.phase === 'ground') {
+          const nx = pk.x + pk.vx * scale;
+          const wall = pickupHitsWall(pk, nx);
+          if (wall != null) {
+            pk.x = wall;
+            pk.vx = 0;
+          } else pk.x = nx;
+          const surface = pickupGroundAt(pk);
+          if (surface > (pk.surfaceY == null ? g : pk.surfaceY) + 4) {
+            pk.phase = 'fall';
+            pk.grounded = false;
+            pk.y = (pk.surfaceY == null ? g : pk.surfaceY) - pk.h;
+            return;
+          }
+          pk.surfaceY = surface;
+          pk.y = surface - pk.h;
+          pk.grounded = true;
+          pk.vy = 0;
+          return;
+        }
         if (!pk.grounded) {
           pk.vy += GRAV * 0.55 * scale;
           pk.x += pk.vx * scale;
@@ -4610,6 +5806,8 @@ function makeDesertRng(seed) {
         if (!aabb(p, pk)) continue;
         // Bike: auto-mount on contact (more responsive than requiring A)
         if (pk.power === 'bike') {
+          if (pk.phase && pk.phase !== 'ground') continue;
+          if (!pk.grounded) continue;
           if (state.enteredJungle) {
             state.pickups.splice(i, 1);
             continue;
@@ -4618,17 +5816,6 @@ function makeDesertRng(seed) {
           // Never remount while climbing, or the same-frame ladder UP park.
           if (p.climbing) continue;
           if (pk.parkedAtLadder && state.keys.up) continue;
-          if (!pk.grounded && pk.vy < -1) continue; // wait until it settles a bit
-          // Passing up through the cloud spawns the bike in the air. Do not
-          // mount it (and drop to the ground) until it has landed, or while
-          // the rider is still up on a cloud. It stays collectable below.
-          if (!pk.grounded && p._cloudRide) continue;
-          if (
-            !pk.grounded &&
-            p.y + p.h < (pk.surfaceY != null ? pk.surfaceY : state.groundY) - 48
-          ) {
-            continue;
-          }
           beginBikeMount(pk);
           if (!state.usedPowers.includes('bike')) state.usedPowers.push('bike');
           p.ducking = false;
@@ -4637,9 +5824,14 @@ function makeDesertRng(seed) {
           continue;
         }
         if (pk.power === 'panther') {
+          if (pk.phase && pk.phase !== 'ground') continue;
+          if (!pk.grounded) continue;
+          if (state.cityOrigin && pk.x + (pk.w || 0) > state.cityOrigin - 8) {
+            state.pickups.splice(i, 1);
+            continue;
+          }
           if (state.mount || state.power === 'panther' || state.power === 'bike') continue;
           if (p.climbing) continue;
-          if (!pk.grounded && pk.vy < -1) continue;
           beginPantherMount(pk);
           if (!state.usedPowers.includes('panther')) state.usedPowers.push('panther');
           p.ducking = false;
@@ -4653,29 +5845,29 @@ function makeDesertRng(seed) {
         state.pickups.splice(i, 1);
         p.ducking = false;
         p.h = STAND_H;
+        applyCityBody(p);
         pushInput('power_' + pk.power);
         updateHud();
       }
 
-      // Deck coin (5% token)  -  soft glow + character pickup flash
-      if (state.deckCoin && !state.deckCoin.collected && !p.climbing) {
-        const c = state.deckCoin;
-        if (
-          p.x + p.w > c.x &&
-          p.x < c.x + c.w &&
-          p.y + p.h > c.y &&
-          p.y < c.y + c.h
-        ) {
-          c.collected = true;
-          state.tokenGot = true;
-          if (c.jungle) state.jungleTokenGot = true;
-          state.tokensGot = Math.min(TOKEN_TOTAL, Math.max(1, (state.tokensGot | 0) + 1));
-          state.percentOff = 5;
-          state.pickupGlowUntil = Date.now() + PICKUP_GLOW_MS;
-          pushInput('token_coin');
-          updateHud();
-        }
+      // 5% token coins. Each one adds 1 to the HUD count, capped at TOKEN_TOTAL.
+      // The percent stays 5; it does not add. The win code is still the server round.
+      function takeTokenCoin(c) {
+        if (!c || c.collected || p.climbing) return;
+        if (p.x + p.w <= c.x || p.x >= c.x + c.w || p.y + p.h <= c.y || p.y >= c.y + c.h) return;
+        c.collected = true;
+        if (c.sewer) state.sewerTokenGot = true;
+        else if (c.jungle) state.jungleTokenGot = true;
+        else state.tokenGot = true;
+        state.tokensGot = Math.min(TOKEN_TOTAL, Math.max(1, (state.tokensGot | 0) + 1));
+        state.percentOff = 5;
+        state.pickupGlowUntil = Date.now() + PICKUP_GLOW_MS;
+        pushInput('token_coin');
+        updateHud();
       }
+      takeTokenCoin(state.deckCoin);
+      takeTokenCoin(state.jungleBlockCoin);
+      takeTokenCoin(state.sewerBlockCoin);
 
       // Dust while riding (same for navy + white)
       if (state.power === 'bike' && !state.mount) {
@@ -4718,7 +5910,7 @@ function makeDesertRng(seed) {
           if (ch.y > viewH() + 80) state.cheetahs.splice(ci, 1);
           continue;
         }
-        ch.x += ch.vx * scale;
+        ch.x += ch.vx * scale * jungleCheetahPace();
         ch.walkT = (ch.walkT || 0) + dt * 0.016;
         if (ch.x <= ch.left) {
           ch.x = ch.left;
@@ -4729,6 +5921,11 @@ function makeDesertRng(seed) {
         }
         ch.y = (ch.surfaceY != null ? ch.surfaceY : state.groundY) - ch.h;
       }
+      stepCityPatrol(dt, scale);
+      stepCityHeadbutt(dt);
+      stepCitySkateboards(dt, scale);
+      stepCityChocolate(dt);
+      expireChocolate();
 
       // Jungle frogs: hop, pause ~1s, hop again. A stomp makes them tumble off.
       for (let fi = (state.frogs || []).length - 1; fi >= 0; fi--) {
@@ -4789,7 +5986,9 @@ function makeDesertRng(seed) {
         if (invuln || p.climbing) continue;
         if (state.power === 'bike' && h.small && p.vy >= 0 && p.y + p.h <= h.y + 10) continue;
         if (aabb(p, h)) {
-          if (state.power) {
+          if (takeChocolateHit()) {
+            p.vy = -6;
+          } else if (state.power) {
             losePower();
             p.vy = -6;
           } else {
@@ -4804,10 +6003,13 @@ function makeDesertRng(seed) {
       for (const sc of state.scorpions) {
         if (sc.dead || invuln || p.climbing) continue;
         if (!aabb(p, sc)) continue;
-        // Stomp from above: bounce, flip, fall off screen
-        const stompZone = Math.max(14, Math.floor(sc.h * 0.45));
-        if (p.vy > 0 && p.y + p.h <= sc.y + stompZone) {
+        // Stomp from above: bounce, flip, fall off screen (same hitbox for every scorpion)
+        const feet = p.y + p.h;
+        const stompCap = sc.y + Math.max(16, Math.floor(sc.h * 0.52));
+        const descending = p.vy > 0 || (p._stompVy != null && p._stompVy > 0.2);
+        if (descending && feet <= stompCap + 10) {
           p.vy = JUMP * 0.62;
+          p._stompVy = 0;
           sc.dead = true;
           sc.vy = -3.2;
           sc.vx = 0;
@@ -4824,6 +6026,10 @@ function makeDesertRng(seed) {
             : p.y + p.h;
         const sameSurface = Math.abs(pSurface - scSurface) <= 14;
         if (!sameSurface) continue;
+        if (takeChocolateHit()) {
+          p.vy = -7;
+          continue;
+        }
         if (state.power === 'bike' || state.power === 'panther') {
           // Lifesaver: no life lost  -  mount gone, continue on foot
           bikeHitSurvive();
@@ -4839,13 +6045,19 @@ function makeDesertRng(seed) {
       }
 
       // Cheetahs use the scorpion rules: stomp from above, side touch hurts,
-      // bike and panther are a lifesaver.
+      // bike and panther are a lifesaver. The panther's body is wider than his
+      // standing box and centered on him, so a landing uses that box.
       for (const ch of state.cheetahs || []) {
         if (ch.dead || invuln || p.climbing) continue;
-        if (!aabb(p, ch)) continue;
+        const onPanther = state.power === 'panther';
+        const stompBox = onPanther ? pantherStompBox(p) : p;
         const stompZone = Math.max(14, Math.floor(ch.h * 0.45));
-        if (p.vy > 0 && p.y + p.h <= ch.y + stompZone) {
+        const descending = onPanther
+          ? p.vy > 0 || (p._stompVy != null && p._stompVy > 0.2)
+          : p.vy > 0;
+        if (descending && stompBox.y + stompBox.h <= ch.y + stompZone && aabb(stompBox, ch)) {
           p.vy = JUMP * 0.62;
+          p._stompVy = 0;
           ch.dead = true;
           ch.vy = -3.2;
           ch.vx = 0;
@@ -4853,6 +6065,7 @@ function makeDesertRng(seed) {
           pushInput('stomp');
           continue;
         }
+        if (!aabb(p, ch)) continue;
         const chSurface = ch.surfaceY != null ? ch.surfaceY : ch.y + ch.h;
         const pSurface = p.onGround
           ? p.y + p.h
@@ -4860,6 +6073,10 @@ function makeDesertRng(seed) {
             ? p._mesaSurface
             : p.y + p.h;
         if (Math.abs(pSurface - chSurface) > 14) continue;
+        if (takeChocolateHit()) {
+          p.vy = -7;
+          continue;
+        }
         if (state.power === 'bike' || state.power === 'panther') {
           bikeHitSurvive();
           continue;
@@ -4888,6 +6105,10 @@ function makeDesertRng(seed) {
           pushInput('stomp');
           continue;
         }
+        if (takeChocolateHit()) {
+          p.vy = -7;
+          continue;
+        }
         if (state.power === 'bike' || state.power === 'panther') {
           bikeHitSurvive();
           continue;
@@ -4901,10 +6122,13 @@ function makeDesertRng(seed) {
         }
       }
 
+      touchCityEnemies(p, invuln);
+
       for (const o of state.overheads) {
         if (o.solidTop) continue;
         if (invuln || p.climbing) continue;
         if (aabb(p, o)) {
+          if (takeChocolateHit()) continue;
           if (state.power) {
             losePower();
             setDuck(p, true);
@@ -4917,8 +6141,13 @@ function makeDesertRng(seed) {
 
       // v39: seamless blend mid → jungle section (timer/progress reset, +1 life once)
       maybeEnterJungleSeamless();
+      maybeEnterCity();
+      if (cityCameraActive()) state.camsX = clampCityCamX(state.camsX || 0);
+
+      if (tryCityDoor(p, dt)) return;
 
       if (
+        !state.cityOrigin &&
         !state.flagSlide &&
         !state._won &&
         state.finish &&
@@ -4944,7 +6173,9 @@ function makeDesertRng(seed) {
         nextLevel();
         return;
       }
-      if (p.y > state.groundY + 220) loseTry('fall');
+      if (!(state.cityOrigin && p.x + p.w * 0.5 >= state.cityOrigin) && p.y > state.groundY + 220) {
+        loseTry('fall');
+      }
     }
 
     function aabb(a, b) {
@@ -5330,8 +6561,8 @@ function makeDesertRng(seed) {
      * while any part is still on screen. Accounts for vertical camsY scroll.
      */
     function isOffScreen(x, y, w, h) {
-      const vw = viewW();
-      const vh = viewH();
+      const vw = worldViewW();
+      const vh = worldViewH();
       const camX = state.camsX || 0;
       const camY = state.camsY || 0;
       const ow = Math.max(1, w || 0);
@@ -5715,6 +6946,33 @@ function makeDesertRng(seed) {
       ctx.restore();
     }
 
+    function drawStoneBlock(box, pack) {
+      const img = pack ? (box.hit || box.lit ? pack.lit : pack.unlit) : null;
+      const lift = box.bounce > 0 ? box.bounce * 0.5 : 0;
+      const ih = img && img.naturalHeight ? img.naturalHeight : box.h;
+      const iw = img && img.naturalWidth ? img.naturalWidth : box.w;
+      const x = box.x + box.w * 0.5 - iw * 0.5 - state.camsX;
+      const y = box.y + box.h - ih - lift;
+      if (isOffScreen(box.x, box.y - lift, Math.max(box.w, iw), ih)) return;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (img && img.complete && img.naturalWidth) {
+        ctx.drawImage(img, Math.round(x), Math.round(y), iw, ih);
+      } else {
+        ctx.fillStyle = box.hit ? '#8a8a78' : '#5c5c4e';
+        ctx.fillRect(Math.round(box.x - state.camsX), Math.round(box.y - lift), box.w, box.h);
+      }
+      ctx.restore();
+    }
+
+    function drawJungleBlock(box) {
+      drawStoneBlock(box, state.jungleBlocks && state.jungleBlocks[box.design]);
+    }
+
+    function drawDesertBlock(box) {
+      drawStoneBlock(box, state.desertBlocks && state.desertBlocks[box.design]);
+    }
+
     function drawCloud(box) {
       const by = cloudBobY(box) + (box.bounce > 0 ? -box.bounce * 0.5 : 0);
       const y = by;
@@ -5758,6 +7016,28 @@ function makeDesertRng(seed) {
           }
         }
         ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+
+    /** Decorative mid-layer cacti: parallax between BG and main ground, no collision. */
+    function drawMidgroundCacti() {
+      const list = state.midgroundCacti;
+      if (!list || !list.length || state.levelIndex !== 0) return;
+      const img = state.cactusMidSprite;
+      const groundTop = Math.round(state.groundY);
+      const scroll = state.camsX * DESERT_MID_PARALLAX;
+      const w = worldViewW();
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 1;
+      for (const mc of list) {
+        const sx = mc.x - scroll;
+        if (sx + mc.w < -48 || sx > w + 48) continue;
+        const y = groundTop - mc.h;
+        if (drawPropSprite(img, sx, y, mc.w, mc.h)) continue;
+        ctx.fillStyle = '#3a6a3a';
+        ctx.fillRect(Math.round(sx), y, mc.w, mc.h);
       }
       ctx.restore();
     }
@@ -5893,9 +7173,79 @@ function makeDesertRng(seed) {
       ctx.restore();
     }
 
+    // One sky color from the painting's top rows. Pixels far from the median
+    // (trees, clouds, roofs) are left out so they are not smeared upward.
+    function skyColorFromArt(img) {
+      if (!img || !img.complete || !img.naturalWidth) return null;
+      const key = img.src || String(img.naturalWidth);
+      const cache = state._skyColor || (state._skyColor = {});
+      if (cache[key]) return cache[key];
+      const rows = Math.max(1, Math.min(12, img.naturalHeight));
+      const cols = Math.max(1, Math.min(120, img.naturalWidth));
+      const c = document.createElement('canvas');
+      c.width = cols;
+      c.height = rows;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      if (!x) return null;
+      let data;
+      try {
+        x.drawImage(img, 0, 0, img.naturalWidth, rows, 0, 0, cols, rows);
+        data = x.getImageData(0, 0, cols, rows).data;
+      } catch (e) {
+        return null;
+      }
+      const px = [];
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 180) continue;
+        px.push([data[i], data[i + 1], data[i + 2]]);
+      }
+      if (!px.length) return null;
+      const mid = (k) => {
+        const vals = px.map((p) => p[k]).sort((a, b) => a - b);
+        return vals[Math.floor(vals.length / 2)];
+      };
+      const med = [mid(0), mid(1), mid(2)];
+      const near = px.filter(
+        (p) => Math.abs(p[0] - med[0]) + Math.abs(p[1] - med[1]) + Math.abs(p[2] - med[2]) < 72
+      );
+      const use = near.length >= 8 ? near : px;
+      const color = {
+        r: Math.round(use.reduce((s, p) => s + p[0], 0) / use.length),
+        g: Math.round(use.reduce((s, p) => s + p[1], 0) / use.length),
+        b: Math.round(use.reduce((s, p) => s + p[2], 0) / use.length),
+      };
+      cache[key] = color;
+      return color;
+    }
+
+    function fillSmoothSky(x, y0, width, plateTop, rgb) {
+      if (!rgb || width <= 0) return;
+      const top = Math.min(y0, plateTop);
+      const deep = `rgb(${Math.round(rgb.r * 0.7)},${Math.round(rgb.g * 0.7)},${Math.round(rgb.b * 0.76)})`;
+      const lip = `rgb(${rgb.r},${rgb.g},${rgb.b})`;
+      if (plateTop > top) {
+        const grad = ctx.createLinearGradient(0, top, 0, plateTop);
+        grad.addColorStop(0, deep);
+        grad.addColorStop(1, lip);
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, top, width, plateTop - top);
+      }
+    }
+
+    function blendSkyEdge(x, plateTop, width, rgb) {
+      if (!rgb || width <= 0) return;
+      const feather = 36;
+      const grad = ctx.createLinearGradient(0, plateTop - 1, 0, plateTop + feather);
+      grad.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},0.85)`);
+      grad.addColorStop(0.4, `rgba(${rgb.r},${rgb.g},${rgb.b},0.35)`);
+      grad.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, plateTop - 1, width, feather + 1);
+    }
+
     function drawDesertBg(opts) {
-      const w = viewW();
-      const h = viewH();
+      const w = worldViewW();
+      const h = worldViewH();
       const g = state.groundY;
       const bg = state.desertBg;
       const cam = state.camsX;
@@ -5911,21 +7261,17 @@ function makeDesertRng(seed) {
         const imgW = bg.naturalWidth;
         const imgH = bg.naturalHeight;
         // Demo plate: full image, same scale and 0.22 parallax. Do not crop.
-        const scale = Math.max(w / imgW, (g + 8) / imgH);
+        const scale = Math.max(viewW() / imgW, (g + 8) / imgH);
         const dw = imgW * scale;
         const dh = imgH * scale;
         const top = g + 4 - dh;
         const period = dw * 2; // image + mirror
         const scroll = wrapScroll(cam * BG, period);
         const sample = ensureDesertBgTopSample(bg);
-
-        // Base fill with exact top-row color so no CSS purple peeks through
-        if (sample) {
-          ctx.fillStyle = sample.css;
-          ctx.fillRect(0, Math.min(viewTop, top) - 4, w, Math.max(g, viewBot) - Math.min(viewTop, top) + 8);
-        } else {
-          fillDesertSkyFallback(viewTop, g, w, g);
-        }
+        const skyTop = Math.min(viewTop, top) - 8000;
+        const sky = skyColorFromArt(bg) || (sample && { r: sample.r, g: sample.g, b: sample.b });
+        if (sky) fillSmoothSky(0, skyTop, w, top, sky);
+        else fillDesertSkyFallback(skyTop, g, w, g);
 
         ctx.imageSmoothingEnabled = false;
         let x = -scroll;
@@ -5943,14 +7289,8 @@ function makeDesertRng(seed) {
           x += dw;
           flip = !flip;
         }
-
-        // Seamless extension + feather over the top of the painted plate (after draw)
-        if (sample) {
-          fillSeamlessSkyExtension(viewTop, top, w, sample);
-          if (viewTop < top + 8) {
-            drawHighSkyClouds(viewTop, top + 24, w, cam, sample);
-          }
-        }
+        if (sky) blendSkyEdge(0, top, w, sky);
+        if (viewTop < top + 8) drawHighSkyClouds(viewTop, top + 24, w, cam, sample);
       } else {
         fillDesertSkyFallback(Math.min(viewTop, 0), g, w, g);
         drawHighSkyClouds(Math.min(viewTop, 0), Math.min(g * 0.45, g - 80), w, cam, null);
@@ -5980,8 +7320,8 @@ function makeDesertRng(seed) {
      * on the real ground. The blend crossfade is the caller's globalAlpha.
      */
     function drawJungleBg(opts) {
-      const w = viewW();
-      const h = viewH();
+      const w = worldViewW();
+      const h = worldViewH();
       const g = state.groundY;
       const bg = state.jungleBg;
       const cam = state.camsX;
@@ -5989,22 +7329,29 @@ function makeDesertRng(seed) {
       const viewTop = camY - 80;
       const viewBot = camY + h + 80;
       const BG = 0.22;
-      // Rows 0..933 are sky, trees, bushes, and grass. Solid dirt starts at 942.
-      const SRC_H = 942;
-      const GRASS_Y = 934;
+      // The tall plate keeps the original scene's on-screen width (the old
+      // 900-wide plate, grass at row 934) and pins its own grass line to the
+      // ground, so the finished canopy and extra sky extend upward. The grass
+      // row is the bottom of the bright grass; the few rows under it tuck
+      // behind the ground strip.
+      const BASE_W = 900;
+      const BASE_GRASS = 934;
+      const GRASS_ROW = 1446;
 
       if (bg && bg.complete && bg.naturalWidth) {
         const imgW = bg.naturalWidth;
-        const scale = Math.max(w / imgW, (g + 16) / GRASS_Y);
+        const srcH = bg.naturalHeight;
+        const baseScale = Math.max(viewW() / BASE_W, (g + 16) / BASE_GRASS);
+        const scale = baseScale * (BASE_W / imgW);
         const dw = imgW * scale;
-        const dh = SRC_H * scale;
-        // Grass row meets the top of the real ground. The few mixed rows
-        // under it tuck behind the ground strip.
-        const top = Math.round(g - GRASS_Y * scale);
+        const dh = srcH * scale;
+        const top = Math.round(g - GRASS_ROW * scale);
         const period = dw * 2;
         const scroll = wrapScroll(cam * BG, period);
-
-        fillJungleSkyFallback(Math.min(viewTop, top) - 4, Math.max(g, viewBot), w, g);
+        const skyTop = Math.min(viewTop, top) - 8000;
+        const sky = skyColorFromArt(bg);
+        if (sky) fillSmoothSky(0, skyTop, w, top, sky);
+        else fillJungleSkyFallback(skyTop, top + 4, w, g);
 
         ctx.imageSmoothingEnabled = false;
         let x = -scroll;
@@ -6014,14 +7361,15 @@ function makeDesertRng(seed) {
           if (flip) {
             ctx.translate(x + dw, top);
             ctx.scale(-1, 1);
-            ctx.drawImage(bg, 0, 0, imgW, SRC_H, 0, 0, dw, dh);
+            ctx.drawImage(bg, 0, 0, imgW, srcH, 0, 0, dw, dh);
           } else {
-            ctx.drawImage(bg, 0, 0, imgW, SRC_H, x, top, dw, dh);
+            ctx.drawImage(bg, 0, 0, imgW, srcH, x, top, dw, dh);
           }
           ctx.restore();
           x += dw;
           flip = !flip;
         }
+        if (sky) blendSkyEdge(0, top, w, sky);
       } else {
         fillJungleSkyFallback(Math.min(viewTop, 0), g, w, g);
       }
@@ -6041,8 +7389,8 @@ function makeDesertRng(seed) {
     function drawJungleGroundTile(cam, viewBot, target, topY) {
       const img = state.jungleGround;
       const c = target || ctx;
-      const w = viewW();
-      const h = viewH();
+      const w = worldViewW();
+      const h = worldViewH();
       const g = Math.round(state.groundY);
       const y0 = topY == null ? g : topY;
       const camY = state.camsY || 0;
@@ -6074,8 +7422,8 @@ function makeDesertRng(seed) {
 
     /** Desert sand under a jungle-ground wipe. Same ease as the sky crossfade. */
     function drawJungleGroundFade(cam, viewBot, blend) {
-      const w = viewW();
-      const h = viewH();
+      const w = worldViewW();
+      const h = worldViewH();
       const g = Math.round(state.groundY);
       const camY = state.camsY || 0;
       const needBot = Math.max(
@@ -6123,8 +7471,8 @@ function makeDesertRng(seed) {
         drawJungleGroundFade(cam, viewBot, blend);
         return;
       }
-      const w = viewW();
-      const h = viewH();
+      const w = worldViewW();
+      const h = worldViewH();
       const g = state.groundY;
       const camY = state.camsY || 0;
       const needBot = Math.max(
@@ -6225,8 +7573,8 @@ function makeDesertRng(seed) {
         drawJungleGroundTile(cam, viewBot);
         return;
       }
-      const w = viewW();
-      const h = viewH();
+      const w = worldViewW();
+      const h = worldViewH();
       const g = state.groundY;
       const camY = state.camsY || 0;
       const needBot = Math.max(
@@ -6379,8 +7727,8 @@ function makeDesertRng(seed) {
      * a solid purple void under the dirt.
      */
     function drawDesertStrata(cam, viewBot) {
-      const w = viewW();
-      const h = viewH();
+      const w = worldViewW();
+      const h = worldViewH();
       const g = state.groundY;
       const camY = state.camsY || 0;
       // Fill from sand line through the bottom of the visible view (+ margin)
@@ -6650,6 +7998,36 @@ function makeDesertRng(seed) {
       ctx.restore();
     }
 
+    function drawSkateRider(feetY, bodyH) {
+      const tone = state.char === 'b' ? 'white' : 'navy';
+      const pack = state.skateSheets && state.skateSheets[tone];
+      const ride = state.skateRide || { phase: 'coast', frame: 0 };
+      const phase = ride.phase === 'land' || ride.phase === 'kick' ? 'kick' : ride.phase;
+      const counts = { pickup: 6, push: 8, kick: 12, coast: 1 };
+      const key = counts[phase] ? phase : 'coast';
+      const img = pack && pack[key];
+      const n = counts[key];
+      const frame = Math.max(0, Math.min(n - 1, ride.frame | 0));
+      const s = bodyH / 120;
+      const tilt = (ride.tilt || 0) * (state.facing || 1);
+      const tilted = Math.abs(tilt) > 0.0005;
+      if (tilted) {
+        const pivotX = (SKATE_WHEEL_MID_X - SKATE_ANCHOR_X) * s;
+        ctx.save();
+        ctx.translate(pivotX, feetY);
+        ctx.rotate(tilt);
+        ctx.translate(-pivotX, -feetY);
+        ctx.imageSmoothingEnabled = true;
+        if (ctx.imageSmoothingQuality) ctx.imageSmoothingQuality = 'high';
+      } else {
+        ctx.imageSmoothingEnabled = false;
+      }
+      if (!drawSheetFrame(img, n, 1, frame, -SKATE_ANCHOR_X * s, feetY - SKATE_BASELINE_Y * s, 145 * s, 147 * s, false)) {
+        drawWalkSheetFrame(0, bodyH, feetY - bodyH);
+      }
+      if (tilted) ctx.restore();
+    }
+
     function drawSideCharacterAt(px, py, pw, ph, opts) {
       const facing = (opts && opts.facing) || state.facing || 1;
       const moving = opts && opts.moving != null ? opts.moving : Math.abs(state.player.vx) > 0.2;
@@ -6748,14 +8126,7 @@ function makeDesertRng(seed) {
       }
 
       if (state.power === 'skate' && !(opts && opts.gait)) {
-        ctx.imageSmoothingEnabled = false;
-        drawPixelSkate(-28, py + ph - 30, 1, false);
-        enableCharSmooth();
-        if (sheet) {
-          ctx.drawImage(sheet, -destW * 0.52, py - 4, destW, destH);
-        } else {
-          drawWalkSheetFrame(0, destH, py);
-        }
+        drawSkateRider(py + ph, ph);
         ctx.restore();
         return;
       }
@@ -6871,6 +8242,9 @@ function makeDesertRng(seed) {
     function drawRunway() {
       const rw = state.runway;
       if (!rw) return;
+      // The continuous world's only runway is the jungle-to-city seam strip.
+      // The city blend covers that ground now, so the asphalt bar is not drawn.
+      if (state.cityOrigin) return;
       if (isOffScreen(rw.x, state.groundY - 4, rw.w, 18)) return;
       const sx = rw.x - state.camsX;
       const g = state.groundY;
@@ -6883,7 +8257,7 @@ function makeDesertRng(seed) {
     /** Tall end pole: ball on top, flag rises from the bottom after the grab. */
     function drawFinishFlag() {
       const f = state.finish;
-      if (!f) return;
+      if (!f || state.cityOrigin) return;
       const g = state.groundY;
       const top = poleTopY();
       const poleH = g - top;
@@ -6922,8 +8296,8 @@ function makeDesertRng(seed) {
       const img = state.cityPeek;
       const cut = state.cityCut;
       if (!cut || !img || !img.complete || !img.naturalWidth) return;
-      const w = viewW();
-      const h = viewH();
+      const w = worldViewW();
+      const h = worldViewH();
       const g = state.groundY;
       const cam = state.camsX;
       const camY = state.camsY || 0;
@@ -6966,8 +8340,10 @@ function makeDesertRng(seed) {
 
     function draw() {
       const L = LEVELS[state.levelIndex];
-      const w = viewW();
-      const h = viewH();
+      const cssW = viewW();
+      const cssH = viewH();
+      const w = cssW / VIEW_ZOOM;
+      const h = cssH / VIEW_ZOOM;
       const camY = state.camsY || 0;
 
       const dpr = state.dpr || 1;
@@ -6977,9 +8353,11 @@ function makeDesertRng(seed) {
       // World layer scrolls with camsY (mesa climbs)
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, w, h);
+      ctx.rect(0, 0, cssW, cssH);
       ctx.clip();
+      ctx.scale(VIEW_ZOOM, VIEW_ZOOM);
       ctx.translate(0, -camY);
+      const cityOnly = cityCameraActive();
 
       // Seamless desert→jungle: camera-locked crossfade (ignore enteredJungle so
       // mid-corridor never snaps to full jungle — that broke the v39 blend proof).
@@ -6995,7 +8373,14 @@ function makeDesertRng(seed) {
       } else if (state.enteredJungle || state.levelIndex === 1) {
         bgMode = 'jungle';
       }
-      if (bgMode === 'desert') {
+      if (cityOnly) {
+        if ((state.camsX || 0) < (state.cityOrigin || 0) + worldViewW()) drawJungleBg();
+        else {
+          ctx.fillStyle = '#6eadd0';
+          ctx.fillRect(-4000, -4000, 12000, 12000);
+        }
+        drawCityWorld();
+      } else if (bgMode === 'desert') {
         drawDesertBg();
       } else if (bgMode === 'jungle') {
         drawJungleBg();
@@ -7040,17 +8425,25 @@ function makeDesertRng(seed) {
         ctx.fillRect(0, state.groundY, w, Math.max(h, state.groundY + 200) - state.groundY + camY);
       }
 
-      drawCityPeek();
-      drawRunway();
-      drawFinishFlag();
+      if (!cityOnly && (bgMode === 'desert' || bgMode === 'blend')) {
+        drawMidgroundCacti();
+      }
+
+      if (!cityOnly) {
+        if (state.cityOrigin) drawCityWorld();
+        else drawCityPeek();
+        drawRunway();
+        drawFinishFlag();
+      }
 
       // Mesa bodies first (behind the player) so he rides past tier faces
-      state.solids.forEach((s) => {
+      if (!cityOnly) state.solids.forEach((s) => {
         if (s.kind === 'mesa') drawMesa(s);
       });
 
+      if (!cityOnly) {
       state.props.forEach((pr) => {
-        if (pr.kind === 'cactus') drawCactus(pr);
+        if (pr.kind === 'cactus') drawCactus(pr); // scenery / mesa-route decor only
         else if (pr.kind === 'cactus-sm') drawSmallCactus(pr);
         else if (pr.kind === 'scrub') drawScrub(pr);
         else if (pr.kind === 'tuft') drawTuft(pr);
@@ -7112,6 +8505,8 @@ function makeDesertRng(seed) {
 
       state.boxes.forEach((box) => {
         if (box.kind === 'cloud') drawCloud(box);
+        else if (box.kind === 'jungle-block') drawJungleBlock(box);
+        else if (box.kind === 'desert-block') drawDesertBlock(box);
         else drawQuestionBox(box.x - state.camsX, box.y, box.w, box.h, box.hit, box.bounce);
       });
 
@@ -7123,12 +8518,23 @@ function makeDesertRng(seed) {
       });
 
       drawDeckCoin(state.deckCoin);
+      drawDeckCoin(state.jungleBlockCoin);
 
       if (state.plane) {
         const pl = state.plane;
         const cs = state.cutscene;
         drawPlane(pl.x - state.camsX, pl.y, pl.angle || 0, cs ? cs.prop : Date.now() / 40);
       }
+      }
+
+      (state.dogs || []).forEach(drawCityActor);
+      (state.rats || []).forEach(drawCityActor);
+      if (state.cityOrigin) drawCityProps();
+      // The city camera skips the jungle pass above, which is where the other
+      // coins are drawn. The sewer coin has to be painted here, in front of the
+      // sewer panels, or a headbutt looks like it gave nothing.
+      drawDeckCoin(state.sewerBlockCoin);
+      if (!(state.cityChocolate && state.cityChocolate.world === false) || !state.cityOrigin) drawCityChocolate();
 
       const p = state.player;
       if (state.death) {
@@ -7155,9 +8561,12 @@ function makeDesertRng(seed) {
           Date.now() < state.invulnUntil &&
           Math.floor(Date.now() / 80) % 2 === 0;
         if (!flash) {
+          const doorA = state.doorPlayerAlpha;
+          if (typeof doorA === 'number') ctx.globalAlpha = Math.max(0, Math.min(1, doorA));
           if (forceFlash) ctx.globalAlpha = 0.55;
           const glowRemain = (state.pickupGlowUntil || 0) - Date.now();
-          const glow = glowRemain > 0;
+          const choc = !!state.chocolateGlow;
+          const glow = glowRemain > 0 || choc;
           const drawBody = () => {
             if (p.climbing) {
               const fi = Math.floor((state.climbAnimT || 0) / 90) % 8;
@@ -7177,11 +8586,12 @@ function makeDesertRng(seed) {
           };
           if (glow) {
             // Soft gold silhouette outline  -  pulses ~5s then fades out
-            const fade =
-              glowRemain < PICKUP_GLOW_FADE_MS
+            const fade = choc
+              ? 1
+              : glowRemain < PICKUP_GLOW_FADE_MS
                 ? Math.max(0, glowRemain / PICKUP_GLOW_FADE_MS)
                 : 1;
-            const pulse = 0.55 + 0.45 * Math.sin(Date.now() / 170);
+            const pulse = 0.55 + 0.45 * Math.sin(Date.now() / (choc ? 280 : 170));
             const strength = fade * pulse;
             ctx.save();
             ctx.shadowColor = `rgba(255, 205, 70, ${0.9 * strength})`;
@@ -7213,7 +8623,20 @@ function makeDesertRng(seed) {
             drawBody();
           }
           if (forceFlash) ctx.globalAlpha = 1;
+          ctx.globalAlpha = 1;
         }
+      }
+      if (state.doorPhase === 'prompt' && p && p.visible !== false) {
+        const label = 'PRESS B';
+        const scale = 2;
+        const tw = hudTextWidth(label, scale);
+        const tx = Math.round(p.x - state.camsX + p.w * 0.5 - tw * 0.5);
+        const ty = Math.round(p.y - 22);
+        const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(Date.now() / 220));
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        drawWorldText(ctx, label, tx, ty, scale, '#fff4ea');
+        ctx.restore();
       }
 
       // Walk-cycle strip overlay (debug / screenshot)
@@ -7225,12 +8648,1939 @@ function makeDesertRng(seed) {
       ctx.restore(); // end world camsY layer
 
       ctx.fillStyle = 'rgba(0,0,0,0.06)';
-      for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+      for (let y = 0; y < cssH; y += 3) ctx.fillRect(0, y, cssW, 1);
 
       if (state.stageFx) drawStageFx();
+      if (state.doorPhase === 'fade' || state.doorPhase === 'done') {
+        const t = state.doorPhase === 'done' ? 1100 : state.doorT || 0;
+        const white = Math.max(0, Math.min(1, t / 420));
+        const black = Math.max(0, Math.min(1, (t - 420) / 480));
+        if (white > 0) {
+          ctx.fillStyle = `rgba(255,255,255,${white})`;
+          ctx.fillRect(0, 0, cssW, cssH);
+        }
+        if (black > 0) {
+          ctx.fillStyle = `rgba(0,0,0,${black})`;
+          ctx.fillRect(0, 0, cssW, cssH);
+        }
+      }
       drawFireworks();
+      if (state.intro) drawIntroHowTo();
     }
 
+    // City stage. Art is drawn at STAND_H/134 CSS px per art px so he is 120 CSS px
+    // and exactly 134 art px on every canvas. Collision matches city-layout-v9.json.
+    const CITY_WALK_ROW = 832;
+    const CITY_STREET1_LOW_ROW = 861;
+    const CITY_STREET1_STEP_X = 1605;
+    const CITY_RAMP_TOP_X = 745;
+    const CITY_RAMP_TOP_Y = 840;
+    const CITY_RAMP_BOT_X = 1512;
+    const CITY_RAMP_BOT_Y = 1505;
+    const CITY_FLOOR_ROW = 1535;
+    // Last 1200px of under-3, drawn from the door plates. The closed frame
+    // already shares row 1535 and the slime pit with the collision, so it is
+    // not shifted. The open plate only replaces this door rectangle.
+    const SEWER_END_W = 1200;
+    // Open-art swap for the vault door only. The headbutt row over the last
+    // rat ends at frame x 1076, so the prompt waits just past those boxes.
+    const SEWER_DOOR_X = 748;
+    const SEWER_DOOR_Y = 886;
+    const SEWER_DOOR_W = 440;
+    const SEWER_DOOR_H = 626;
+    const SEWER_DOOR_NEAR = 90;
+    const SEWER_DOOR_ENTER = 1040;
+    const CITY_CEILING_ROW = 864;
+    const CITY_SLUDGE_ROW = 1543;
+    const CITY_STEP_ROWS = 36;
+    const CITY_ART_ROWS = 1610;
+    const CITY_CHOCOLATE_W = 43;
+    const CITY_CHOCOLATE_H = 72;
+    const CITY_CHOCOLATE_RISE_MS = 600;
+    // Zoom is 1. The art scale itself is 120/134, so a second zoom would shrink him.
+    const CITY_ZOOM = 1;
+    const CITY_CSS_PER_ART = STAND_H / 134;
+    const DOG_DRAW_W = Math.round(76 * (167 / 92));
+    const DOG_DRAW_H = 76;
+    const DOG_FRAME_W = 167;
+    const DOG_FRAME_H = 92;
+    const DOG_FOOT_ROW = 88;
+    const DOG_W = 72;
+    const DOG_H = 40;
+    // Frame is 216×87. Keep the old 70px height and widen to that ratio.
+    const RAT_FRAME_W = 216;
+    const RAT_FRAME_H = 87;
+    const RAT_DRAW_H = SCORPION_DRAW_H;
+    const RAT_DRAW_W = Math.round(RAT_DRAW_H * (RAT_FRAME_W / RAT_FRAME_H));
+    const RAT_FOOT_ROW = 83;
+    const RAT_W = Math.round(RAT_DRAW_W * (203 / 216));
+    const RAT_H = SCORPION_H;
+    const CITY_PANEL_DEF = [
+      { id: 'street1', w: 2172, h: 1610, key: 'cityStreet1' },
+      { id: 'street2', w: 2172, h: 1610, key: 'cityStreet2' },
+      { id: 'street3', w: 2172, h: 1610, key: 'cityStreet3' },
+      { id: 'transition', w: 2550, h: 1610, key: 'cityTransition' },
+      { id: 'under1', w: 3132, h: 1610, key: 'cityUnder1' },
+      { id: 'under3', w: 3972, h: 1610, key: 'cityUnder3' },
+    ];
+    // Surfaces and pits copied from game-src/city-layout-v9.json. Standing y is the
+    // surface value. sewer_cap_rows is the painted slab, not an extra collision row.
+    const CITY_UNDER_SURFACES = {
+      transition: [
+        [1512, 1649, 1500, 'ramp_foot'],
+        [1512, 1649, 1535, 'floor'],
+        [1649, 1735, 1493, 'block'],
+        [1996, 2146, 1493, 'block'],
+        [2244, 2336, 1493, 'block'],
+        [2476, 2550, 1493, 'block'],
+      ],
+      under1: [
+        [0, 250, 1493, 'block'],
+        [250, 560, 1535, 'floor'],
+        [560, 680, 1493, 'block'],
+        [680, 770, 1466, 'block'],
+        [980, 1080, 1466, 'block'],
+        [1080, 1200, 1493, 'block'],
+        [1200, 1520, 1535, 'floor'],
+        [1520, 1640, 1493, 'block'],
+        [1640, 1760, 1466, 'block'],
+        [1760, 2060, 1439, 'block'],
+        [2060, 2120, 1466, 'block'],
+        [2330, 2440, 1466, 'block'],
+        [2440, 2560, 1493, 'block'],
+        [2560, 3132, 1535, 'floor'],
+      ],
+      under3: [
+        [0, 500, 1535, 'floor'],
+        [500, 640, 1466, 'block'],
+        [640, 760, 1439, 'block'],
+        [930, 1050, 1439, 'block'],
+        [1050, 1170, 1466, 'block'],
+        [1170, 1290, 1493, 'block'],
+        [1290, 1700, 1535, 'floor'],
+        [1700, 1890, 1493, 'block'],
+        [2060, 2200, 1493, 'block'],
+        [2200, 2330, 1466, 'block'],
+        [2330, 2700, 1412, 'block'],
+        [2700, 2830, 1466, 'block'],
+        [2830, 2960, 1535, 'floor'],
+        [2960, 3080, 1493, 'block'],
+        [3270, 3400, 1493, 'block'],
+        [3400, 3972, 1535, 'floor'],
+      ],
+    };
+    const CITY_UNDER_PITS = {
+      transition: [
+        [1735, 1996],
+        [2146, 2244],
+        [2336, 2476],
+      ],
+      under1: [
+        [770, 980],
+        [2120, 2330],
+      ],
+      under3: [
+        [760, 930],
+        [1890, 2060],
+        [3080, 3270],
+      ],
+    };
+
+    function cityScale() {
+      return CITY_CSS_PER_ART;
+    }
+
+    // 1 everywhere. His CSS size stays STAND_H; the art scale makes that 134 art px.
+    function cityBodyK() {
+      return 1;
+    }
+
+    function applyCityBody(p) {
+      if (!p) return;
+      const k = cityBodyK();
+      if (k === 1) return;
+      const h = STAND_H * k;
+      const w = STAND_W * k;
+      if (Math.abs(p.h - h) < 0.25 && Math.abs(p.w - w) < 0.25) return;
+      const cx = p.x + p.w * 0.5;
+      const feet = p.y + p.h;
+      p.h = h;
+      p.w = w;
+      p.x = cx - w * 0.5;
+      p.y = feet - h;
+    }
+
+    // Street 1's low sidewalk (the jungle handoff) sits on the jungle ground line.
+    function cityY(row) {
+      return state.groundY + (row - CITY_STREET1_LOW_ROW) * cityScale();
+    }
+
+    function cityArtRow(worldY) {
+      return CITY_STREET1_LOW_ROW + (worldY - state.groundY) / cityScale();
+    }
+
+    function citySrcX(worldX) {
+      return (worldX - (state.cityOrigin || 0)) / cityScale();
+    }
+
+    function cityWorldX(srcX) {
+      return (state.cityOrigin || 0) + srcX * cityScale();
+    }
+
+    function cityWalkRowAt(srcX) {
+      return srcX < CITY_STREET1_STEP_X ? CITY_STREET1_LOW_ROW : CITY_WALK_ROW;
+    }
+
+    // Expands CITY_STREET_OBSTACLES with sprite, size, and standable top. A dog fills
+    // each gap that stays on one walkway height.
+    function cityPlaceStreetObstacles() {
+      const obstacles = CITY_STREET_OBSTACLES.map((o) => {
+        const kind = CITY_OBSTACLE_KINDS[o.type];
+        return {
+          x: o.x,
+          type: o.type,
+          sprite: kind.sprite,
+          w: kind.w,
+          h: kind.h,
+          top: kind.top,
+          row: cityWalkRowAt(o.x),
+        };
+      });
+      const dogs = [];
+      const pushDog = (x0, x1, row) => {
+        const gate = CITY_DOG_SPEEDS[dogs.length % CITY_DOG_SPEEDS.length];
+        const speed = Math.round(gate * 0.9 * 1000) / 1000;
+        dogs.push({
+          panel: 'street',
+          x0,
+          x1,
+          row,
+          speed,
+          dir: dogs.length % 2 === 0 ? 1 : -1,
+        });
+      };
+      for (let i = 0; i < obstacles.length - 1; i++) {
+        const a = obstacles[i];
+        const b = obstacles[i + 1];
+        if (a.row !== b.row) {
+          // The step splits this opening. The dog stays on the low walkway and stops at the step.
+          if (a.row === CITY_STREET1_LOW_ROW && a.x + a.w < CITY_STREET1_STEP_X) {
+            pushDog(a.x + a.w, CITY_STREET1_STEP_X, a.row);
+          }
+          continue;
+        }
+        pushDog(a.x + a.w, b.x, a.row);
+      }
+      // One crate on the low street still gets its dog up to the step. Later obstacles
+      // on that walkway create their own dogs in the loop above.
+      const hasLowDog = dogs.some((d) => d.row === CITY_STREET1_LOW_ROW);
+      if (!hasLowDog) {
+        const low = obstacles.filter((o) => o.row === CITY_STREET1_LOW_ROW);
+        const last = low.length ? low[low.length - 1] : null;
+        if (last && last.x + last.w < CITY_STREET1_STEP_X) {
+          pushDog(last.x + last.w, CITY_STREET1_STEP_X, CITY_STREET1_LOW_ROW);
+        }
+      }
+      return { obstacles, dogs };
+    }
+
+    function cityHeadbuttWidth(color) {
+      return color === 'red' || color === 'pink' ? CITY_HEADBUTT_WIDE : CITY_HEADBUTT_NARROW;
+    }
+
+    // One solid row. x0 is the left edge. The walkway under the centre sets the height.
+    function cityHeadbuttSet(x0, walkRow) {
+      const blocks = [];
+      let x = x0;
+      for (const color of CITY_HEADBUTT_ORDER) {
+        const w = cityHeadbuttWidth(color);
+        blocks.push({
+          x,
+          w,
+          h: CITY_HEADBUTT_H,
+          color,
+          row: walkRow,
+          bottomRow: walkRow - CITY_HEADBUTT_CLEAR,
+          lit: false,
+          bump: 0,
+          setX0: x0,
+        });
+        x += w;
+      }
+      for (const b of blocks) b.setX1 = x;
+      return blocks;
+    }
+
+    function cityBuildHeadbuttBlocks() {
+      const setW = CITY_HEADBUTT_ORDER.reduce((sum, color) => sum + cityHeadbuttWidth(color), 0);
+      const place = (gapL, gapR) => {
+        const x0 = gapL + Math.floor((gapR - gapL - setW) / 2);
+        const mid = x0 + setW * 0.5;
+        return cityHeadbuttSet(x0, cityWalkRowAt(mid));
+      };
+      const crateRight = 794 + CITY_CRATE_W;
+      const dumpsterRight = 3865 + CITY_DUMPSTER_W;
+      return place(crateRight, 1792).concat(place(dumpsterRight, 4761)).concat(cityBuildSewerBlocks());
+    }
+
+    function cityPanelOrigin(id) {
+      let acc = 0;
+      for (const panel of CITY_PANEL_DEF) {
+        if (panel.id === id) return acc;
+        acc += panel.w;
+      }
+      return acc;
+    }
+
+    // Sewer boxes match the street headbutt blocks: 72px tall, underside 320
+    // above the floor, edge to edge. The art is squarer than the street blocks,
+    // so the width follows its aspect at that height. Two different boxes,
+    // chosen fresh each run, release the 5% token and the chocolate bar.
+    const SEWER_BOX_ORDER = ['cc', 'radiation', 'biohazard', 'skull'];
+    const SEWER_BOX_W = 84;
+
+    function cityBuildSewerBlocks() {
+      const setW = SEWER_BOX_W * SEWER_BOX_ORDER.length;
+      const make = (origin, patrolL, patrolR) => {
+        const center = (patrolL + patrolR) / 2;
+        const x0 = origin + Math.round(center - setW / 2);
+        const blocks = [];
+        let x = x0;
+        for (const design of SEWER_BOX_ORDER) {
+          blocks.push({
+            x,
+            w: SEWER_BOX_W,
+            h: CITY_HEADBUTT_H,
+            design,
+            sewer: true,
+            row: CITY_FLOOR_ROW,
+            bottomRow: CITY_FLOOR_ROW - CITY_HEADBUTT_CLEAR,
+            lit: false,
+            bump: 0,
+            setX0: x0,
+          });
+          x += SEWER_BOX_W;
+        }
+        for (const b of blocks) b.setX1 = x;
+        return blocks;
+      };
+      // Both rows sit on the low floor that starts under the first rat and
+      // continues across the under-1 edge onto the first 500px of under-3.
+      // That slab is the only one long enough for two 336px rows. The first
+      // row stays over its rat. The second ends 2px before the next wall.
+      const blocks = make(cityPanelOrigin('under1'), 2600, 3080);
+      const row2x0 = cityPanelOrigin('under3') + 500 - 2 - setW;
+      const row2 = [];
+      let x = row2x0;
+      for (const design of SEWER_BOX_ORDER) {
+        row2.push({
+          x,
+          w: SEWER_BOX_W,
+          h: CITY_HEADBUTT_H,
+          design,
+          sewer: true,
+          row: CITY_FLOOR_ROW,
+          bottomRow: CITY_FLOOR_ROW - CITY_HEADBUTT_CLEAR,
+          lit: false,
+          bump: 0,
+          setX0: row2x0,
+        });
+        x += SEWER_BOX_W;
+      }
+      for (const b of row2) b.setX1 = x;
+      blocks.push(...row2);
+      if (blocks.length) {
+        const tokenAt = Math.floor(Math.random() * blocks.length);
+        let barAt = Math.floor(Math.random() * (blocks.length - 1));
+        if (barAt >= tokenAt) barAt += 1;
+        blocks[tokenAt].power = 'token';
+        if (blocks[barAt]) blocks[barAt].power = 'chocolate';
+      }
+      return blocks;
+    }
+
+    function citySkateOpaqueRow(col) {
+      const pts = CITY_SKATE_RAMP_LIP;
+      if (col <= pts[0][0]) return pts[0][1];
+      const last = pts[pts.length - 1];
+      if (col >= last[0]) return last[1];
+      for (let i = 1; i < pts.length; i++) {
+        if (col > pts[i][0]) continue;
+        const a = pts[i - 1];
+        const b = pts[i];
+        const t = (col - a[0]) / (b[0] - a[0]);
+        return a[1] + (b[1] - a[1]) * t;
+      }
+      return last[1];
+    }
+
+    function citySkateSurfaceRow(srcX) {
+      const col = srcX - CITY_SKATE_RAMP_X;
+      if (col < 0 || col > CITY_SKATE_RAMP_W) return null;
+      const opaque = citySkateOpaqueRow(Math.min(CITY_SKATE_RAMP_W, Math.max(0, col)));
+      return CITY_WALK_ROW - (CITY_SKATE_RAMP_H - opaque);
+    }
+
+    // Piecewise tangent of the yellow ramp. Negative means the nose rises to the right.
+    function citySkateSlope(srcX) {
+      const col = srcX - CITY_SKATE_RAMP_X;
+      const pts = CITY_SKATE_RAMP_LIP;
+      let a = pts[0];
+      let b = pts[1];
+      if (col >= pts[pts.length - 1][0]) {
+        a = pts[pts.length - 2];
+        b = pts[pts.length - 1];
+      } else {
+        for (let i = 1; i < pts.length; i++) {
+          if (col > pts[i][0]) continue;
+          a = pts[i - 1];
+          b = pts[i];
+          break;
+        }
+      }
+      return Math.atan2(b[1] - a[1], b[0] - a[0]);
+    }
+
+    function citySewerRampAngle() {
+      return Math.atan2(CITY_RAMP_BOT_Y - CITY_RAMP_TOP_Y, CITY_RAMP_BOT_X - CITY_RAMP_TOP_X);
+    }
+
+    // World tilt while the wheels are on the yellow skate ramp or the sewer ramp.
+    // Null on flat ground, other props, and in the air.
+    function cityBoardTilt(p) {
+      if (!p || !state.cityOrigin) return null;
+      if (state.citySlide) return citySewerRampAngle();
+      if (!p.onGround) return null;
+      const mid = citySrcX(p.x + p.w * 0.5);
+      const row = citySkateSurfaceRow(mid);
+      if (row == null) return null;
+      if (Math.abs(cityArtRow(p.y + p.h) - row) > 8) return null;
+      const s = p.h / 120;
+      const contact = citySrcX(p.x + p.w * 0.5 + (state.facing || 1) * (SKATE_WHEEL_MID_X - SKATE_ANCHOR_X) * s);
+      const slopeX = Math.max(CITY_SKATE_RAMP_X, Math.min(CITY_SKATE_RAMP_X + CITY_SKATE_RAMP_W, contact));
+      return citySkateSlope(slopeX);
+    }
+
+    function updateSkateTilt(p, dt) {
+      const r = state.skateRide;
+      if (!r || state.power !== 'skate') return;
+      const target = cityBoardTilt(p);
+      if (target != null) {
+        r.tilt = target;
+        r.tiltEase = null;
+        return;
+      }
+      const cur = r.tilt || 0;
+      if (Math.abs(cur) < 0.0008) {
+        r.tilt = 0;
+        r.tiltEase = null;
+        return;
+      }
+      if (!r.tiltEase) r.tiltEase = { from: cur, t: 0 };
+      r.tiltEase.t += dt;
+      const u = Math.max(0, Math.min(1, r.tiltEase.t / SKATE_TILT_EASE_MS));
+      const e = u * u * (3 - 2 * u);
+      r.tilt = r.tiltEase.from * (1 - e);
+      if (u >= 1) {
+        r.tilt = 0;
+        r.tiltEase = null;
+      }
+    }
+
+    function cityVanRoofRow() {
+      const bob = state.cityVan ? state.cityVan.bob : 0;
+      return CITY_WALK_ROW - CITY_VAN_TOP - bob;
+    }
+
+    function cityDynamicSurface(srcX) {
+      const rampRow = citySkateSurfaceRow(srcX);
+      if (rampRow != null) {
+        return {
+          x0: srcX - 0.2,
+          x1: srcX + 0.2,
+          row: rampRow,
+          kind: 'skate',
+          street: true,
+          bottomRow: CITY_WALK_ROW,
+        };
+      }
+      const van = state.cityVan;
+      if (van && srcX >= van.x && srcX <= van.x + CITY_VAN_W) {
+        return {
+          x0: van.x,
+          x1: van.x + CITY_VAN_W,
+          row: cityVanRoofRow(),
+          kind: 'van',
+          street: true,
+          bottomRow: CITY_WALK_ROW,
+        };
+      }
+      return null;
+    }
+
+    function stepCityVan(dt, dtScale) {
+      if (!state.cityOrigin) return;
+      if (!state.cityVan) {
+        state.cityVan = {
+          x: CITY_VAN_LEFT_MIN,
+          prevX: CITY_VAN_LEFT_MIN,
+          facing: 1,
+          phase: 0,
+          bobPhase: 0,
+          bob: 0,
+        };
+      }
+      const v = state.cityVan;
+      v.prevX = v.x;
+      const span = Math.max(1, CITY_VAN_LEFT_MAX - CITY_VAN_LEFT_MIN);
+      const spanWorld = span * cityScale();
+      const omega = (CITY_VAN_SPEED * Math.PI) / Math.max(1, spanWorld);
+      v.phase += omega * dtScale;
+      const u = 0.5 - 0.5 * Math.cos(v.phase);
+      v.x = CITY_VAN_LEFT_MIN + span * u;
+      const dx = v.x - v.prevX;
+      if (dx < -0.02) v.facing = -1;
+      else if (dx > 0.02) v.facing = 1;
+      v.bobPhase += Math.PI * 2 * CITY_VAN_BOB_HZ * ((dt || 16.67) / 1000);
+      v.bob = Math.sin(v.bobPhase) * CITY_VAN_BOB;
+      const p = state.player;
+      if (p && p._cityVanRide) p.x += dx * cityScale();
+    }
+
+    function buildCityLevel(originWorldX) {
+      const keepLife = !!state.cityLifeGranted;
+      const surfaces = [];
+      const pits = [];
+      let acc = 0;
+      const addSurf = (x0, x1, row, kind) => {
+        surfaces.push({ x0: acc + x0, x1: acc + x1, row, kind });
+      };
+      const addPit = (x0, x1) => {
+        pits.push({ x0: acc + x0, x1: acc + x1 });
+      };
+      addSurf(0, CITY_STREET1_STEP_X, CITY_STREET1_LOW_ROW, 'floor');
+      addSurf(CITY_STREET1_STEP_X, 2172, CITY_WALK_ROW, 'floor');
+      acc += 2172;
+      addSurf(0, 2172, CITY_WALK_ROW, 'floor');
+      acc += 2172;
+      addSurf(0, 2172, CITY_WALK_ROW, 'floor');
+      acc += 2172;
+      const rampTopSrc = acc + CITY_RAMP_TOP_X;
+      const rampBotSrc = acc + CITY_RAMP_BOT_X;
+      addSurf(0, CITY_RAMP_TOP_X, CITY_WALK_ROW, 'floor');
+      (CITY_UNDER_SURFACES.transition || []).forEach((s) => addSurf(s[0], s[1], s[2], s[3]));
+      (CITY_UNDER_PITS.transition || []).forEach((s) => addPit(s[0], s[1]));
+      acc += 2550;
+      ['under1', 'under3'].forEach((id) => {
+        const panel = CITY_PANEL_DEF.find((p) => p.id === id);
+        (CITY_UNDER_SURFACES[id] || []).forEach((s) => addSurf(s[0], s[1], s[2], s[3]));
+        (CITY_UNDER_PITS[id] || []).forEach((s) => addPit(s[0], s[1]));
+        acc += panel.w;
+      });
+      state.cityOrigin = originWorldX;
+      state.cityPxWidth = acc;
+      state.citySurfaces = surfaces;
+      state.cityPits = pits;
+      state.cityRampTopSrc = rampTopSrc;
+      state.cityRampBotSrc = rampBotSrc;
+      state.citySlide = null;
+      state.cityDown = false;
+      state._camBaseY = null;
+      state._standCamY = null;
+      state.enteredCity = false;
+      state.doorPhase = null;
+      state.doorT = 0;
+      state.doorClockAt = 0;
+      state.doorPlayerAlpha = 1;
+      state._doorBWas = false;
+      state.cityLifeGranted = keepLife;
+      const placed = cityPlaceStreetObstacles();
+      state.cityObstacles = placed.obstacles;
+      state.dogs = placed.dogs.map(makeCityDog);
+      state.cityHeadbuttBlocks = cityBuildHeadbuttBlocks();
+      state.citySkateboards = [];
+      state.cityChocolate = null;
+      state.cityHeadbuttBlocks.forEach((b) => {
+        surfaces.push({
+          x0: b.x,
+          x1: b.x + b.w,
+          row: b.bottomRow - b.h,
+          bottomRow: b.bottomRow,
+          kind: 'headbutt',
+          street: true,
+        });
+      });
+      placed.obstacles.forEach((c) => {
+        surfaces.push({
+          x0: c.x,
+          x1: c.x + c.w,
+          row: c.row - c.top,
+          bottomRow: c.row,
+          kind: c.type,
+          street: true,
+        });
+      });
+      state.citySurfaces = surfaces;
+      state.rats = [
+        { x0: 270, x1: 540, row: 1535, speed: 2.7, dir: 1, base: 'under1' },
+        { x0: 1220, x1: 1480, row: 1535, speed: 3.0, dir: -1, base: 'under1' },
+        { x0: 1780, x1: 2040, row: 1439, speed: 2.6, dir: 1, base: 'under1' },
+        { x0: 2600, x1: 3080, row: 1535, speed: 3.2, dir: 1, base: 'under1' },
+        { x0: 16, x1: 150, row: 1535, speed: 3.1, dir: 1, base: 'under3' },
+        { x0: 1320, x1: 1660, row: 1535, speed: 2.9, dir: -1, base: 'under3' },
+        { x0: 2380, x1: 2660, row: 1412, speed: 2.55, dir: 1, base: 'under3' },
+        { x0: 162, x1: 498, row: 1535, speed: 3.25, dir: -1, base: 'under3' },
+      ].map(makeCityRat);
+      syncCityActors();
+    }
+
+    function cityPanelOrigin(id) {
+      let acc = 0;
+      for (const panel of CITY_PANEL_DEF) {
+        if (panel.id === id) return acc;
+        acc += panel.w;
+      }
+      return 0;
+    }
+
+    function makeCityDog(spec) {
+      // x0/x1 above are cumulative source pixels from street 1 (street + transition walk).
+      return {
+        kind: 'dog',
+        x0: spec.x0,
+        x1: spec.x1,
+        row: spec.row,
+        speed: spec.speed,
+        dir: spec.dir,
+        px: spec.dir > 0 ? spec.x0 + 24 : spec.x1 - 24,
+        w: DOG_W,
+        h: DOG_H,
+        walkT: 0,
+        dead: false,
+        vy: 0,
+        flip: 0,
+      };
+    }
+
+    function makeCityRat(spec) {
+      const origin = cityPanelOrigin(spec.base);
+      const x0 = origin + spec.x0;
+      const x1 = origin + spec.x1;
+      return {
+        kind: 'rat',
+        x0,
+        x1,
+        row: spec.row,
+        speed: spec.speed,
+        dir: spec.dir,
+        px: spec.dir > 0 ? x0 + 16 : x1 - 16,
+        w: RAT_W,
+        h: RAT_H,
+        walkT: 0,
+        dead: false,
+        vy: 0,
+        flip: 0,
+      };
+    }
+
+    function syncCityActors() {
+      const place = (a) => {
+        const span = Math.max(8, a.x1 - a.x0 - a.w / cityScale());
+        if (a.px < a.x0) a.px = a.x0;
+        if (a.px > a.x0 + span) a.px = a.x0 + span;
+        a.x = cityWorldX(a.px);
+        a.left = cityWorldX(a.x0);
+        a.right = cityWorldX(a.x1);
+        a.surfaceY = cityY(a.row);
+        if (!a.dead) a.y = a.surfaceY - a.h;
+      };
+      (state.dogs || []).forEach(place);
+      (state.rats || []).forEach(place);
+      if (state.enteredCity && state.cityPxWidth) {
+        const end = sewerDoorWorldX();
+        state.finish = state.finish || { w: 16, h: Math.round(STAND_H * 1.15) };
+        state.finish.x = end;
+        state.finish.y = cityY(CITY_FLOOR_ROW);
+        state.sectionLen = Math.max(1, end - state.cityOrigin);
+      }
+    }
+
+    function stepCityPatrol(dt, dtScale) {
+      if (!state.cityOrigin) return;
+      const move = (a) => {
+        if (a.dead) {
+          a.vy = (a.vy || 0) + GRAV * 1.05 * dtScale;
+          a.y += a.vy * dtScale;
+          a.flip = (a.flip || 0) + dt * 0.02;
+          return;
+        }
+        const span = Math.max(8, a.x1 - a.x0 - a.w / cityScale());
+        a.px += a.dir * (a.speed / cityScale()) * dtScale;
+        if (a.px <= a.x0) {
+          a.px = a.x0;
+          a.dir = 1;
+        } else if (a.px >= a.x0 + span) {
+          a.px = a.x0 + span;
+          a.dir = -1;
+        }
+        a.walkT = (a.walkT || 0) + dt * 0.02;
+      };
+      (state.dogs || []).forEach(move);
+      (state.rats || []).forEach(move);
+      const keep = (a) => !a.dead || a.y < cityY(CITY_ART_ROWS + 80);
+      state.dogs = (state.dogs || []).filter(keep);
+      state.rats = (state.rats || []).filter(keep);
+      syncCityActors();
+    }
+
+    // 14 art px of body still on a ledge counts. Either foot is enough.
+    function cityFootColumns(p) {
+      const forgive = 14;
+      const left = citySrcX(p.x) + forgive;
+      const right = citySrcX(p.x + p.w) - forgive;
+      if (!(right > left)) return [citySrcX(p.x + p.w * 0.5)];
+      return [left, right];
+    }
+
+    function citySurfaceHits(srcX, feetRow, above, below) {
+      let best = null;
+      const extra = cityDynamicSurface(srcX);
+      const list = extra ? (state.citySurfaces || []).concat(extra) : state.citySurfaces || [];
+      for (const s of list) {
+        if (srcX < s.x0 || srcX > s.x1) continue;
+        if (s.bottomRow != null && feetRow > s.bottomRow + 6) continue;
+        if (s.row < feetRow - above) continue;
+        if (s.row > feetRow + below) continue;
+        if (best == null || s.row < best.row) best = s;
+      }
+      return best;
+    }
+
+    function citySupportAt(srcX, feetRow) {
+      // Ramp landing and other single-point checks. Wide enough for the 42-row blocks.
+      return citySurfaceHits(srcX, feetRow, 48, 48);
+    }
+
+    function cityCrossedAt(srcX, prevRow, feetRow) {
+      if (feetRow + 1 < prevRow) return null;
+      let best = null;
+      const extra = cityDynamicSurface(srcX);
+      const list = extra ? (state.citySurfaces || []).concat(extra) : state.citySurfaces || [];
+      for (const s of list) {
+        if (srcX < s.x0 || srcX > s.x1) continue;
+        if (s.bottomRow != null && feetRow > s.bottomRow + 6) continue;
+        if (s.row < prevRow - 1) continue;
+        if (s.row > feetRow + 1) continue;
+        if (best == null || s.row < best.row) best = s;
+      }
+      return best;
+    }
+
+    function cityColumnSupport(srcX, feetRow, prevRow, falling) {
+      const stand = citySurfaceHits(srcX, feetRow, 48, 10);
+      const crossed = falling ? cityCrossedAt(srcX, prevRow, feetRow) : null;
+      if (stand && crossed) return stand.row <= crossed.row ? stand : crossed;
+      return stand || crossed;
+    }
+
+    function cityFeetSupport(p, feetRow, prevRow, falling) {
+      const cols = cityFootColumns(p);
+      const center = cityColumnSupport(citySrcX(p.x + p.w * 0.5), feetRow, prevRow, falling);
+      // Feet only hold a ledge once the centre has left it, so a toe on a tall
+      // obstacle does not steal a landing on the dog beside it.
+      let foot = null;
+      if (!center) {
+        for (const x of cols) {
+          const s = cityColumnSupport(x, feetRow, prevRow, falling);
+          if (s && (foot == null || s.row < foot.row)) foot = s;
+        }
+      }
+      const overPit = cols.every((x) => cityPitAt(x));
+      return { stand: center || foot, crossed: null, overPit };
+    }
+
+    function cityPitAt(srcX) {
+      for (const pit of state.cityPits || []) {
+        if (srcX >= pit.x0 && srcX <= pit.x1) return pit;
+      }
+      return null;
+    }
+
+    function beginCitySlide() {
+      if (state.citySlide || state.cityDown) return;
+      state.citySlide = { t: 0, dur: 1100 };
+      pushInput('city_slide');
+    }
+
+    function updateCitySlide(p) {
+      const s = state.citySlide;
+      if (!s || !p) return;
+      s.t += state._stepDt || 16.67;
+      const u = Math.max(0, Math.min(1, s.t / s.dur));
+      const e = u * u * (3 - 2 * u);
+      const srcX = CITY_RAMP_TOP_X + (CITY_RAMP_BOT_X - CITY_RAMP_TOP_X) * e;
+      const row = CITY_RAMP_TOP_Y + (CITY_RAMP_BOT_Y - CITY_RAMP_TOP_Y) * e;
+      const abs = state.cityRampTopSrc - CITY_RAMP_TOP_X + srcX;
+      p.x = cityWorldX(abs) - p.w * 0.45;
+      p.y = cityY(row) - p.h;
+      p.vx = 0;
+      p.vy = 0;
+      p.onGround = true;
+      if (u >= 1) {
+        state.citySlide = null;
+        state.cityDown = true;
+        const land = citySupportAt(state.cityRampBotSrc + 8, CITY_RAMP_BOT_Y + 4);
+        const landRow = land ? land.row : CITY_FLOOR_ROW;
+        p.x = cityWorldX(state.cityRampBotSrc + 8);
+        p.y = cityY(landRow) - p.h;
+        p._standSurfaceY = cityY(landRow);
+        pushInput('city_down');
+      }
+    }
+
+    function resolveCityLand(p, prevY) {
+      if (!state.cityOrigin || !p) return false;
+      const mid = p.x + p.w * 0.5;
+      if (mid < state.cityOrigin - 4) return false;
+      if (state.citySlide) {
+        updateCitySlide(p);
+        return true;
+      }
+      let srcX = citySrcX(mid);
+      const feet = p.y + p.h;
+      const prevFeet = prevY + p.h;
+      const feetRow = cityArtRow(feet);
+      const prevRow = cityArtRow(prevFeet);
+
+      if (!state.cityDown && srcX >= state.cityRampTopSrc - 6 && srcX <= state.cityRampBotSrc + 4) {
+        beginCitySlide();
+        updateCitySlide(p);
+        return true;
+      }
+      if (state.cityDown && srcX < state.cityRampBotSrc) {
+        p.x = cityWorldX(state.cityRampBotSrc);
+        p.vx = Math.max(0, p.vx);
+        srcX = state.cityRampBotSrc;
+      }
+
+      if (p.vy < 0) {
+        cityHeadbutt(p, prevY);
+        p._cityVanRide = false;
+        if (p.vy < 0 && state.cityDown && p.y < cityY(CITY_CEILING_ROW)) {
+          p.y = cityY(CITY_CEILING_ROW);
+          p.vy = 0;
+        }
+        p.onGround = false;
+        return true;
+      }
+      const hold = cityFeetSupport(p, feetRow, prevRow, true);
+      // A foot still on a ledge wins over the pit under the other foot.
+      if (state.cityDown && hold.overPit && !hold.stand) {
+        if (feetRow >= CITY_SLUDGE_ROW - 2) {
+          loseTry('pit');
+          return true;
+        }
+        p.onGround = false;
+        return true;
+      }
+      let surf = hold.stand;
+      if (hold.crossed && (!surf || hold.crossed.row < surf.row)) surf = hold.crossed;
+      if (!surf) {
+        if (state.cityDown && p.y < cityY(CITY_CEILING_ROW)) {
+          p.y = cityY(CITY_CEILING_ROW);
+          if (p.vy < 0) p.vy = 0;
+        }
+        p.onGround = false;
+        return true;
+      }
+      const top = cityY(surf.row);
+      p.y = top - p.h;
+      p.vy = 0;
+      p.onGround = true;
+      p._standSurfaceY = top;
+      p._cityVanRide = surf.kind === 'van';
+      return true;
+    }
+
+    function cityKeepOnWalkway(p, srcX) {
+      if (srcX >= state.cityRampTopSrc - 8) return false;
+      if (srcX >= CITY_SKATE_RAMP_X && srcX <= CITY_SKATE_RAMP_X + CITY_SKATE_RAMP_W) return false;
+      return true;
+    }
+
+    function resolveCityWalls(p, prevX) {
+      if (!state.cityOrigin || !p) return;
+      const scale = cityScale();
+      const srcL = citySrcX(p.x);
+      const srcR = citySrcX(p.x + p.w);
+      const prevL = citySrcX(prevX);
+      const prevR = citySrcX(prevX + p.w);
+      const feetRow = cityArtRow(p.y + p.h);
+      const headRow = cityArtRow(p.y);
+      for (const s of state.citySurfaces || []) {
+        if (s.kind !== 'block' && s.kind !== 'crate' && s.kind !== 'dumpster' && s.kind !== 'headbutt') continue;
+        if (s.street) {
+          // Sprite only. A body below the walkway (the sewer) does not hit the stack.
+          if (headRow >= s.bottomRow - 1) continue;
+        } else if (!state.cityDown) {
+          continue;
+        }
+        if (srcR <= s.x0 || srcL >= s.x1) continue;
+        // A headbutt is a ceiling hit. The seam between neighbours is not a wall,
+        // and a foot on the top is not a side.
+        if (s.kind === 'headbutt' && headRow >= s.bottomRow - 12) continue;
+        if (s.kind === 'headbutt' && cityHeadbuttSeam(s, prevR <= s.x0 + 1.5 ? 'left' : 'right')) {
+          if (prevR <= s.x0 + 1.5 || prevL >= s.x1 - 1.5) continue;
+        }
+        const stepUp = s.kind === 'headbutt' ? 14 : 48;
+        if (feetRow <= s.row + stepUp) continue;
+        if (headRow >= CITY_ART_ROWS - 2) continue;
+        if (prevR <= s.x0 + 1.5) {
+          p.x = cityWorldX(s.x0) - p.w - 0.5;
+          p.vx = 0;
+        } else if (prevL >= s.x1 - 1.5) {
+          p.x = cityWorldX(s.x1) + 0.5;
+          p.vx = 0;
+        } else if (s.kind !== 'headbutt' && feetRow > s.row + stepUp) {
+          const mid = (srcL + srcR) * 0.5;
+          if (mid < (s.x0 + s.x1) * 0.5) {
+            p.x = cityWorldX(s.x0) - p.w - 0.5;
+          } else {
+            p.x = cityWorldX(s.x1) + 0.5;
+          }
+          p.vx = 0;
+        }
+      }
+      citySkateRightWall(p, prevX);
+      cityVanSides(p, prevX);
+      if (state.cityDown && p.y < cityY(CITY_CEILING_ROW)) {
+        p.y = cityY(CITY_CEILING_ROW);
+        if (p.vy < 0) p.vy = 0;
+      }
+    }
+
+    function citySkateRightWall(p, prevX) {
+      const right = CITY_SKATE_RAMP_X + CITY_SKATE_RAMP_W;
+      const lip = citySkateSurfaceRow(right - 0.5);
+      if (lip == null) return;
+      const srcL = citySrcX(p.x);
+      const srcR = citySrcX(p.x + p.w);
+      const prevR = citySrcX(prevX + p.w);
+      const feetRow = cityArtRow(p.y + p.h);
+      if (feetRow <= lip + 6) return;
+      if (srcL < right && srcR > right && prevR >= right - 4) {
+        p.x = cityWorldX(right) + 0.6;
+        if (p.vx < 0) p.vx = 0;
+      }
+    }
+
+    function cityVanSides(p, prevX) {
+      const van = state.cityVan;
+      if (!van || p._cityVanRide) return;
+      const roof = cityVanRoofRow();
+      const feetRow = cityArtRow(p.y + p.h);
+      if (feetRow <= roof + 6) return;
+      const srcL = citySrcX(p.x);
+      const srcR = citySrcX(p.x + p.w);
+      const prevL = citySrcX(prevX);
+      const prevR = citySrcX(prevX + p.w);
+      const vanL = van.x;
+      const vanR = van.x + CITY_VAN_W;
+      if (srcR <= vanL || srcL >= vanR) return;
+      let place = null;
+      if (prevR <= vanL + 2) place = vanL;
+      else if (prevL >= vanR - 2) place = vanR;
+      else place = (srcL + srcR) * 0.5 < (vanL + vanR) * 0.5 ? vanL : vanR;
+      const nextX = place <= vanL ? cityWorldX(vanL) - p.w - 0.6 : cityWorldX(vanR) + 0.6;
+      const nextMid = citySrcX(nextX + p.w * 0.5);
+      if (!cityKeepOnWalkway(p, nextMid)) {
+        // No safe spot beside the van. Yield the van instead of pushing him off the street.
+        if (place <= vanL) van.x = Math.min(CITY_VAN_LEFT_MAX, srcR + 1);
+        else van.x = Math.max(CITY_VAN_LEFT_MIN, srcL - CITY_VAN_W - 1);
+        return;
+      }
+      p.x = nextX;
+      if (place <= vanL && p.vx > 0) p.vx = 0;
+      if (place > vanL && p.vx < 0) p.vx = 0;
+    }
+
+    function maybeEnterCity() {
+      if (state.enteredCity || !state.cityOrigin || !state.player) return;
+      const p = state.player;
+      if (p.x + p.w * 0.5 < state.cityOrigin) return;
+      state.enteredCity = true;
+      state.sectionOrigin = state.cityOrigin;
+      if (!state.cityTimeBonus) {
+        state.cityTimeBonus = true;
+        state.levelStartedAt += 50000;
+        state.timeBonusUntil = Date.now() + 1200;
+        pushInput('city_time_bonus');
+      }
+      if (!state.cityLifeGranted) {
+        state.cityLifeGranted = true;
+        if ((state.lives | 0) < MAX_LIVES) state.lives = (state.lives | 0) + 1;
+        state.livesPulseUntil = Date.now() + 900;
+        pushInput('city_life_bonus');
+      }
+      const end = sewerDoorWorldX();
+      state.finish = {
+        x: end,
+        y: cityY(CITY_FLOOR_ROW),
+        w: 16,
+        h: Math.round(STAND_H * 1.15),
+      };
+      state.sectionLen = Math.max(1, end - state.cityOrigin);
+      updateHud();
+      pushInput('city_enter');
+      enforceNoCityPanther();
+    }
+
+    // The camera keeps scrolling through the jungle into the city. The first
+    // painting's left edge fades over the jungle, so nothing snaps camsX.
+    function clampCityCamX(x) {
+      return x;
+    }
+
+    function cityCameraActive() {
+      const p = state.player;
+      return !!(
+        state.enteredCity &&
+        state.cityOrigin &&
+        p &&
+        p.x + p.w * 0.5 >= state.cityOrigin - 8
+      );
+    }
+
+    // Never show past the painted city. A short sewer keeps the floor a bit higher.
+    function clampCityCam(y) {
+      if (!state.cityOrigin) return y;
+      const top = cityY(0);
+      const limit = Math.max(top, cityY(CITY_ART_ROWS) - worldViewH());
+      if (y < top) return top;
+      if (y > limit) return limit;
+      return y;
+    }
+
+    function touchCityEnemies(p, invuln) {
+      if (state.doorPhase) return;
+      const lists = [
+        [state.dogs, 'dog'],
+        [state.rats, 'rat'],
+      ];
+      for (const pair of lists) {
+        const list = pair[0] || [];
+        const label = pair[1];
+        for (const en of list) {
+          if (en.dead || invuln || p.climbing) continue;
+          if (!aabb(p, en)) continue;
+          const stompZone = Math.max(16, Math.floor(en.h * 0.52));
+          const feet = p.y + p.h;
+          // 0.62 is just the one-frame gravity bob while walking. A real landing is faster.
+          const descending = p.vy > 1.5 || (p._stompVy != null && p._stompVy > 1.5);
+          const onTop = feet <= en.y + stompZone + 10;
+          // Landing snaps the feet onto the walkway, which is the dog's foot line.
+          const landedOnHim = en.kind === 'dog' && feet <= en.y + en.h + 6 && feet >= en.y - 4;
+          if (descending && (onTop || landedOnHim)) {
+            p.vy = JUMP * 0.62 * cityBodyK();
+            p._stompVy = 0;
+            en.dead = true;
+            en.vy = -3.2;
+            en.dir = 0;
+            en.flip = 0;
+            pushInput('stomp');
+            continue;
+          }
+          if (takeChocolateHit()) {
+            p.vy = -7;
+            return;
+          }
+          if (state.power === 'bike' || state.power === 'panther') {
+            bikeHitSurvive();
+            return;
+          }
+          if (state.power) {
+            losePower();
+            p.vy = -7;
+            return;
+          }
+          loseTry(label);
+          return;
+        }
+      }
+    }
+
+    function sewerEndArtX() {
+      return cityPanelOrigin('under3') + 3972 - SEWER_END_W;
+    }
+
+    function sewerDoorCenterArt() {
+      return sewerEndArtX() + SEWER_DOOR_X + Math.round(SEWER_DOOR_W / 2);
+    }
+
+    function sewerDoorArtX() {
+      return sewerDoorCenterArt();
+    }
+
+    function sewerDoorWorldX() {
+      return cityWorldX(sewerDoorArtX());
+    }
+
+    function sewerDoorCenterDelta(p) {
+      return citySrcX(p.x + p.w * 0.5) - sewerDoorCenterArt();
+    }
+
+    function sewerDoorFeetOk(p) {
+      return p.onGround && cityArtRow(p.y + p.h) >= CITY_FLOOR_ROW - 30;
+    }
+
+    function releaseDoorClock() {
+      if (!state.doorClockAt) return;
+      state.levelStartedAt += Date.now() - state.doorClockAt;
+      state.doorClockAt = 0;
+    }
+
+    function beginDoorOpen(p) {
+      state.doorPhase = 'open';
+      state.doorT = 0;
+      state.doorPlayerAlpha = 1;
+      state.facing = 1;
+      p.vx = 0;
+      p.vy = 0;
+      pushInput('door_open');
+    }
+
+    // He can walk through the doorway. PRESS B shows at the door's center.
+    // B from nearby walks him to that center, then he turns and walks in.
+    function tryCityDoor(p, dt) {
+      if (!p || !state.enteredCity || !state.cityDown || state._won) return false;
+      const stepPx = 2.2 * Math.min(2, (dt || 16.67) / 16.67);
+      if (!state.doorPhase) {
+        if (Math.abs(sewerDoorCenterDelta(p)) <= SEWER_DOOR_NEAR && sewerDoorFeetOk(p)) {
+          state.doorPhase = 'prompt';
+          state.doorT = 0;
+          state.doorPlayerAlpha = 1;
+          if (!state.doorClockAt) state.doorClockAt = Date.now();
+          pushInput('door_prompt');
+        }
+        return false;
+      }
+      if (state.doorPhase === 'prompt') {
+        if (!(Math.abs(sewerDoorCenterDelta(p)) <= SEWER_DOOR_NEAR && sewerDoorFeetOk(p))) {
+          releaseDoorClock();
+          state.doorPhase = null;
+          return false;
+        }
+        if (!state.doorClockAt) state.doorClockAt = Date.now();
+        const pressed = !!state.keys.action && !state._doorBWas;
+        state._doorBWas = !!state.keys.action;
+        if (pressed) {
+          if (Math.abs(sewerDoorCenterDelta(p)) > 10) {
+            state.doorPhase = 'align';
+            state.doorT = 0;
+            pushInput('door_align');
+          } else {
+            const centerX = cityWorldX(sewerDoorCenterArt()) - p.w * 0.5;
+            p.x = centerX;
+            beginDoorOpen(p);
+          }
+        }
+        return false;
+      }
+      if (!state.doorClockAt) state.doorClockAt = Date.now();
+      state._doorBWas = !!state.keys.action;
+      state.doorT += dt || 16.67;
+      if (state.doorPhase === 'align') {
+        const centerX = cityWorldX(sewerDoorCenterArt()) - p.w * 0.5;
+        const dx = centerX - p.x;
+        if (Math.abs(dx) > 1.2) {
+          p.x += Math.sign(dx) * Math.min(Math.abs(dx), stepPx);
+          state.facing = dx > 0 ? 1 : -1;
+          return true;
+        }
+        p.x = centerX;
+        beginDoorOpen(p);
+        state.doorT = 0;
+        return true;
+      }
+      state.facing = 1;
+      if (state.doorPhase === 'open') {
+        if (state.doorT > 420) {
+          state.doorPhase = 'enter';
+          state.doorT = 0;
+        }
+        return true;
+      }
+      if (state.doorPhase === 'enter') {
+        const target = cityWorldX(sewerEndArtX() + SEWER_DOOR_ENTER) - p.w * 0.5;
+        if (p.x < target) p.x = Math.min(target, p.x + stepPx);
+        const u = Math.max(0, Math.min(1, (state.doorT - 200) / 420));
+        state.doorPlayerAlpha = 1 - u;
+        if (state.doorT > 700) {
+          p.visible = false;
+          state.doorPlayerAlpha = 0;
+          state.doorPhase = 'fade';
+          state.doorT = 0;
+        }
+        return true;
+      }
+      if (state.doorPhase === 'fade' && state.doorT > 1100) {
+        state.doorPhase = 'done';
+        // DEMO: fade is done. Back to character select. No ender scene.
+        close();
+      }
+      return true;
+    }
+
+    function drawCityActor(a) {
+      const img = a.kind === 'dog' ? state.cityDogSheet : state.cityRatSheet;
+      const drawW = a.kind === 'dog' ? DOG_DRAW_W : RAT_DRAW_W;
+      const drawH = a.kind === 'dog' ? DOG_DRAW_H : RAT_DRAW_H;
+      const cols = 12;
+      const frameH = a.kind === 'dog' ? DOG_FRAME_H : RAT_FRAME_H;
+      const foot = a.kind === 'dog' ? DOG_FOOT_ROW : RAT_FOOT_ROW;
+      if (isOffScreen(a.x - 20, a.y - 20, drawW + 20, drawH + 30)) return;
+      const ground = a.dead ? a.y + a.h : a.surfaceY != null ? a.surfaceY : a.y + a.h;
+      const sx = a.x - state.camsX + a.w * 0.5 - drawW * 0.5;
+      const sy = Math.round(ground - drawH * (foot / frameH));
+      const frame = Math.floor(a.walkT || 0) % cols;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (a.dead && a.flip) {
+        ctx.translate(sx + drawW * 0.5, sy + drawH * 0.5);
+        ctx.rotate(Math.min(2.4, a.flip));
+        ctx.translate(-(sx + drawW * 0.5), -(sy + drawH * 0.5));
+      }
+      if (!drawSheetFrame(img, cols, 1, frame, sx, sy, drawW, drawH, a.dir < 0)) {
+        ctx.fillStyle = a.kind === 'dog' ? '#c45a18' : '#8a8a8a';
+        ctx.fillRect(a.x - state.camsX, a.y, a.w, a.h);
+      }
+      ctx.restore();
+    }
+
+    function cityHeadbuttSeam(s, side) {
+      for (const o of state.citySurfaces || []) {
+        if (!o || o === s || o.kind !== 'headbutt') continue;
+        if (Math.abs(o.row - s.row) > 4) continue;
+        if (side === 'left' && Math.abs(o.x1 - s.x0) <= 6) return true;
+        if (side === 'right' && Math.abs(o.x0 - s.x1) <= 6) return true;
+      }
+      return false;
+    }
+
+    function cityHeadbutt(p, prevY) {
+      const rects = [];
+      for (const b of state.cityHeadbuttBlocks || []) {
+        const top = cityY(b.bottomRow - b.h);
+        const underside = cityY(b.bottomRow);
+        rects.push({
+          x: cityWorldX(b.x),
+          y: top,
+          w: b.w * cityScale(),
+          h: underside - top,
+          block: b,
+          onReward(block) {
+            pushInput('box');
+            if (block.color === 'yellow' && state.power !== 'skate') spawnCitySkateboard(block);
+            if (block.color === 'pink' && block.row === CITY_WALK_ROW) spawnCityChocolate(block);
+            if (block.sewer && block.power === 'token') spawnSewerToken(block);
+            if (block.sewer && block.power === 'chocolate') spawnCityChocolate(block);
+          },
+        });
+      }
+      chooseHeadbutt(p, prevY, rects);
+    }
+
+    function spawnCitySkateboard(block) {
+      const boards = state.citySkateboards || (state.citySkateboards = []);
+      if (boards.some((s) => s.fromX === block.x)) return;
+      const top = block.bottomRow - block.h;
+      boards.push({
+        phase: 'rise',
+        srcX: block.x + (block.w - CITY_SKATE_SPIN_W) / 2,
+        srcY: top,
+        w: CITY_SKATE_SPIN_W,
+        h: CITY_SKATE_SPIN_H,
+        t: 0,
+        spinT: 0,
+        frame: 0,
+        fromX: block.x,
+        setX1: block.setX1,
+        groundRow: block.row,
+        topRow: top,
+        vy: 0,
+      });
+    }
+
+    function spawnWorldChocolate(box) {
+      if (state.chocolateGlow || state.cityChocolate || !box) return;
+      const scale = cityScale();
+      const w = CITY_CHOCOLATE_W * scale;
+      const h = CITY_CHOCOLATE_H * scale;
+      state.cityChocolate = {
+        phase: 'rise',
+        world: true,
+        x: box.x + (box.w - w) / 2,
+        y: box.y + 1,
+        w,
+        h,
+        ww: w,
+        wh: h,
+        t: 0,
+        blockTop: box.y,
+        fromX: box.x,
+      };
+    }
+
+    function spawnCityChocolate(block) {
+      if (state.chocolateGlow || state.cityChocolate) return;
+      const top = block.bottomRow - block.h;
+      state.cityChocolate = {
+        phase: 'rise',
+        srcX: block.x + (block.w - CITY_CHOCOLATE_W) / 2,
+        srcY: top,
+        w: CITY_CHOCOLATE_W,
+        h: CITY_CHOCOLATE_H,
+        t: 0,
+        fromX: block.x,
+        topRow: top,
+      };
+    }
+
+    function spawnSewerToken(block) {
+      if (!block || state.sewerTokenGot) return;
+      if (state.sewerBlockCoin && !state.sewerBlockCoin.collected) return;
+      const h = COIN_H;
+      const top = cityY(block.bottomRow - block.h);
+      state.sewerBlockCoin = {
+        x: cityWorldX(block.x) + (block.w * cityScale() - h) / 2,
+        y: top - h,
+        w: h,
+        h: h,
+        collected: false,
+        spin: 0,
+        sewer: true,
+      };
+    }
+
+    function eatCityChocolate() {
+      if (state.chocolateGlow) {
+        state.cityChocolate = null;
+        return;
+      }
+      state.chocolateGlow = true;
+      state.chocolateUntil = Date.now() + CHOCOLATE_DURATION_MS;
+      state.lives = Math.min(MAX_LIVES + 1, (state.lives | 0) + 1);
+      state.livesPulseUntil = Date.now() + 900;
+      state.cityChocolate = null;
+      pushInput('chocolate');
+      updateHud();
+    }
+
+    function stepCityChocolate(dt) {
+      const c = state.cityChocolate;
+      if (!c) return;
+      if (c.world) {
+        c.t += dt;
+        const u = Math.max(0, Math.min(1, c.t / CITY_CHOCOLATE_RISE_MS));
+        const e = u * u * (3 - 2 * u);
+        c.y = c.blockTop + 1 - (c.h + 1) * e;
+        if (u >= 1) {
+          c.phase = 'sit';
+          c.y = c.blockTop - c.h;
+        }
+        c.ww = c.w;
+        c.wh = c.h;
+        const visibleH = Math.min(c.y + c.h, c.blockTop) - c.y;
+        const p = state.player;
+        if (visibleH > 2 && p && aabb(p, { x: c.x, y: c.y, w: c.w, h: visibleH })) eatCityChocolate();
+        return;
+      }
+      const src = (state.cityHeadbuttBlocks || []).find((b) => b.x === c.fromX);
+      if (src) c.topRow = src.bottomRow - src.h;
+      if (c.phase === 'rise') {
+        c.t += dt;
+        const u = Math.max(0, Math.min(1, c.t / CITY_CHOCOLATE_RISE_MS));
+        const e = u * u * (3 - 2 * u);
+        // Starts one art px inside the block, ends fully above the top edge.
+        c.srcY = c.topRow + 1 - (c.h + 1) * e;
+        if (u >= 1) {
+          c.phase = 'sit';
+          c.srcY = c.topRow - c.h;
+        }
+      } else {
+        c.srcY = c.topRow - c.h;
+      }
+      const scale = cityScale();
+      const bottom = cityY(c.srcY + c.h);
+      c.ww = c.w * scale;
+      c.wh = c.h * scale;
+      c.x = cityWorldX(c.srcX);
+      c.y = bottom - c.wh;
+      const topWorld = cityY(c.topRow);
+      const visibleH = Math.min(c.y + c.wh, topWorld) - c.y;
+      const p = state.player;
+      if (visibleH > 2 && p && aabb(p, { x: c.x, y: c.y, w: c.ww, h: visibleH })) eatCityChocolate();
+    }
+
+    function citySyncHeadbuttRows() {
+      const clear = CITY_HEADBUTT_CLEAR;
+      const blocks = state.cityHeadbuttBlocks || [];
+      for (const b of blocks) b.bottomRow = b.row - clear;
+      for (const s of state.citySurfaces || []) {
+        if (s.kind !== 'headbutt') continue;
+        const b = blocks.find((x) => x.x === s.x0 && x.x + x.w === s.x1);
+        if (!b) continue;
+        s.bottomRow = b.bottomRow;
+        s.row = b.bottomRow - b.h;
+      }
+    }
+
+    function stepCityHeadbutt(dt) {
+      citySyncHeadbuttRows();
+      for (const b of state.cityHeadbuttBlocks || []) {
+        if (b.bump > 0) b.bump = Math.max(0, b.bump - dt / 22);
+      }
+    }
+
+    // Floor under an art x. A shared edge keeps the higher deck.
+    function cityDeckRowAt(srcX) {
+      let row = null;
+      for (const s of state.citySurfaces || []) {
+        if (!s || s.kind !== 'floor') continue;
+        if (srcX < s.x0 || srcX > s.x1) continue;
+        if (row == null || s.row < row) row = s.row;
+      }
+      return row;
+    }
+
+    // Keep the whole board on its deck. A higher floor ahead is a wall.
+    function citySkateDeckX(srcX, w) {
+      const mid = srcX + w * 0.5;
+      const deck = cityDeckRowAt(mid);
+      if (deck == null) return srcX;
+      const nose = srcX + w;
+      const noseRow = cityDeckRowAt(nose - 0.01);
+      if (noseRow == null || noseRow >= deck) return srcX;
+      let edge = nose;
+      for (const s of state.citySurfaces || []) {
+        if (!s || s.kind !== 'floor' || s.row !== noseRow) continue;
+        if (s.x0 <= mid || s.x0 >= nose) continue;
+        if (s.x0 < edge) edge = s.x0;
+      }
+      return edge < nose ? edge - w : srcX;
+    }
+
+    function citySkateObstacleX(srcX, w, deckRow) {
+      let x = srcX;
+      for (const o of state.cityObstacles || []) {
+        if (!o) continue;
+        const onDeck = o.row === deckRow || Math.abs((o.row || 0) - deckRow) <= 2;
+        if (!onDeck) continue;
+        const left = x;
+        const right = x + w;
+        if (right <= o.x || left >= o.x + o.w) continue;
+        x = o.x - w;
+      }
+      return x;
+    }
+
+    function stepCitySkateboards(dt, dtScale) {
+      const boards = state.citySkateboards;
+      if (!boards || !boards.length) return;
+      const scale = cityScale();
+      const p = state.player;
+      for (let i = boards.length - 1; i >= 0; i--) {
+        const b = boards[i];
+        const src = (state.cityHeadbuttBlocks || []).find((x) => x.x === b.fromX);
+        if (src && b.phase !== 'sit') {
+          b.topRow = src.bottomRow - src.h;
+          b.groundRow = src.row;
+        }
+        b.spinT = (b.spinT || 0) + dt;
+        if (b.phase !== 'sit' && b.phase !== 'ground') b.frame = Math.floor(b.spinT / 90) % CITY_SKATE_SPIN_FRAMES;
+        if (b.phase === 'rise') {
+          b.t += dt;
+          const u = Math.max(0, Math.min(1, b.t / CITY_SKATE_RISE_MS));
+          const e = u * u * (3 - 2 * u);
+          b.srcY = b.topRow + (b.topRow - b.h - b.topRow) * e;
+          if (u >= 1) {
+            b.phase = 'slide';
+            b.srcY = b.topRow - b.h;
+          }
+        } else if (b.phase === 'slide') {
+          b.srcX += CITY_SKATE_SLIDE_ART * (dt / 1000);
+          b.srcY = b.topRow - b.h;
+          if (b.srcX + b.w * 0.5 >= b.setX1) {
+            b.phase = 'fall';
+            b.vy = 0;
+          }
+        } else if (b.phase === 'fall') {
+          b.vy = (b.vy || 0) + (GRAV * cityBodyK() * dtScale) / scale;
+          b.srcY += b.vy * dtScale;
+          const deck = cityDeckRowAt(b.srcX + b.w * 0.5);
+          const floor = deck == null ? b.groundRow : deck;
+          if (b.srcY + b.h >= floor) {
+            b.phase = 'ground';
+            b.w = CITY_SKATE_RIDE_W;
+            b.h = CITY_SKATE_RIDE_H;
+            b.groundRow = floor;
+            b.srcY = floor - b.h;
+            b.vy = 0;
+            b.frame = 0;
+          }
+        } else if (b.phase === 'ground' || b.phase === 'sit') {
+          b.phase = 'ground';
+          const want = b.srcX + CITY_SKATE_SLIDE_ART * (dt / 1000);
+          let next = citySkateDeckX(want, b.w);
+          const deck = cityDeckRowAt(next + b.w * 0.5);
+          const floor = deck == null ? b.groundRow : deck;
+          next = citySkateObstacleX(next, b.w, floor);
+          b.held = next < want - 0.01;
+          b.srcX = next;
+          b.groundRow = cityDeckRowAt(b.srcX + b.w * 0.5);
+          if (b.groundRow == null) b.groundRow = floor;
+          b.srcY = b.groundRow - b.h;
+        }
+        const grow = CITY_SKATE_PICKUP_SCALE;
+        const bottom = cityY(b.srcY + b.h);
+        b.ww = b.w * scale * grow;
+        b.wh = b.h * scale * grow;
+        b.x = cityWorldX(b.srcX + b.w * 0.5) - b.ww * 0.5;
+        b.y = bottom - b.wh;
+        if ((b.phase === 'ground' || b.phase === 'sit') && p && aabb(p, { x: b.x, y: b.y, w: b.ww, h: b.wh })) {
+          state.power = 'skate';
+          state.skateRide = { phase: 'pickup', frame: 0, t: 0, speed: 0, wasPressing: false };
+          if (!state.usedPowers.includes('skate')) state.usedPowers.push('skate');
+          p.ducking = false;
+          applyCityBody(p);
+          pushInput('power_skate');
+          updateHud();
+          boards.splice(i, 1);
+        }
+      }
+    }
+
+    function citySkateBlocked(b, nextSrcX) {
+      const left = nextSrcX;
+      const right = nextSrcX + b.w;
+      for (const o of state.cityObstacles || []) {
+        if (Math.abs((o.row || 0) - b.groundRow) > 40) continue;
+        if (right > o.x + 4 && left < o.x + o.w - 4) return true;
+      }
+      return false;
+    }
+
+    // The city edge fades in over the jungle across one continuous ramp.
+    // Cached per size: the plate and the gradient are both static.
+    let cityFadeBuf = null;
+    let cityFadeKey = '';
+    function cityEdgeFade(img, fadeSrc, sh, fadeW, dh) {
+      const w = Math.max(1, Math.round(fadeW));
+      const h = Math.max(1, Math.round(dh));
+      const key = fadeSrc + 'x' + w + 'x' + h;
+      if (cityFadeKey !== key) {
+        const buf = document.createElement('canvas');
+        buf.width = w;
+        buf.height = h;
+        const b = buf.getContext('2d');
+        b.imageSmoothingEnabled = false;
+        b.clearRect(0, 0, w, h);
+        b.drawImage(img, 0, 0, fadeSrc, sh, 0, 0, w, h);
+        b.globalCompositeOperation = 'destination-in';
+        const grad = b.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, 'rgba(0,0,0,1)');
+        b.fillStyle = grad;
+        b.fillRect(0, 0, w, h);
+        cityFadeBuf = buf;
+        cityFadeKey = key;
+      }
+      return cityFadeBuf;
+    }
+
+    function drawCityWorld() {
+      if (!state.cityOrigin) return;
+      const scale = cityScale();
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      let acc = 0;
+      for (const panel of CITY_PANEL_DEF) {
+        const img = state[panel.key];
+        const dx = cityWorldX(acc) - state.camsX;
+        const dw = panel.w * scale;
+        const dh = panel.h * scale;
+        if (img && img.complete && img.naturalWidth) {
+          const top = cityY(0);
+          if (!isOffScreen(cityWorldX(acc), top - 8000, dw, dh + 8000)) {
+            const sky = skyColorFromArt(img);
+            const dxr = Math.round(dx);
+            const topR = Math.round(top);
+            // Cover a subpixel gap at the left edge so the city clear color cannot flash.
+            const seam = acc === 0 ? 0 : 2;
+            const fadeW = acc === 0
+              ? Math.min(dw, Math.max(WORLD_BLEND_W_MIN, Math.round((viewW() || 390) * WORLD_BLEND_SCREENS)))
+              : 0;
+            if (sky && fadeW <= 0) {
+              fillSmoothSky(dxr - seam, Math.min(state.camsY || 0, top) - 8000, dw + seam, top, sky);
+            }
+            if (fadeW > 0) {
+              const sw = img.naturalWidth;
+              const sh = img.naturalHeight;
+              const fadeSrc = Math.max(1, Math.min(sw - 1, Math.round(sw * (fadeW / dw))));
+              // One continuous per-pixel alpha ramp, 0 at the jungle edge to 1
+              // at fadeW. The panel carries both the painting and the ground,
+              // so the same ramp blends both over the jungle behind it.
+              const masked = cityEdgeFade(img, fadeSrc, sh, fadeW, dh);
+              ctx.drawImage(masked, dxr, topR);
+              ctx.drawImage(img, fadeSrc, 0, sw - fadeSrc, sh, dxr + fadeW, topR, Math.max(1, dw - fadeW), dh);
+            } else {
+              ctx.drawImage(img, dxr - seam, topR, dw + seam, dh);
+            }
+            if (sky) blendSkyEdge(dxr, top, dw, sky);
+          }
+        }
+        acc += panel.w;
+      }
+      drawSewerDoorPlate();
+      ctx.restore();
+    }
+
+    function drawSewerDoorPlate() {
+      const closed = state.sewerDoorClosed;
+      if (!state.cityOrigin || !closed || !closed.complete || !closed.naturalWidth) return;
+      const scale = cityScale();
+      const origin = sewerEndArtX();
+      const left = Math.round(cityWorldX(origin) - state.camsX);
+      const top = Math.round(cityY(0));
+      const dw = SEWER_END_W * scale;
+      const dh = 1610 * scale;
+      if (isOffScreen(cityWorldX(origin), top, dw, dh)) return;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(closed, left, top, dw, dh);
+      const dx = left + SEWER_DOOR_X * scale;
+      const dy = top + SEWER_DOOR_Y * scale;
+      const doorW = SEWER_DOOR_W * scale;
+      const doorH = SEWER_DOOR_H * scale;
+      let openU = 0;
+      if (state.doorPhase === 'open') openU = Math.max(0, Math.min(1, (state.doorT || 0) / 400));
+      else if (state.doorPhase === 'enter' || state.doorPhase === 'fade' || state.doorPhase === 'done') openU = 1;
+      if (openU > 0) {
+        const feathered = sewerDoorFeathered();
+        if (feathered) {
+          ctx.save();
+          ctx.globalAlpha = openU;
+          ctx.drawImage(feathered, dx, dy, doorW, doorH);
+          ctx.restore();
+        }
+      }
+      drawSewerDoorGlow(dx, dy, doorW, doorH, openU);
+    }
+
+    // Edge alpha falls off over 32 source px so the open plate does not cut a box.
+    function sewerDoorFeathered() {
+      const open = state.sewerDoorOpen;
+      if (!open || !open.complete || !open.naturalWidth) return null;
+      if (state._doorFeather) return state._doorFeather;
+      const fade = 32;
+      const w = SEWER_DOOR_W;
+      const h = SEWER_DOOR_H;
+      const buf = document.createElement('canvas');
+      buf.width = w;
+      buf.height = h;
+      const b = buf.getContext('2d');
+      b.imageSmoothingEnabled = false;
+      b.drawImage(open, SEWER_DOOR_X, SEWER_DOOR_Y, w, h, 0, 0, w, h);
+      b.globalCompositeOperation = 'destination-in';
+      const hx = b.createLinearGradient(0, 0, w, 0);
+      hx.addColorStop(0, 'rgba(0,0,0,0)');
+      hx.addColorStop(fade / w, '#000');
+      hx.addColorStop(1 - fade / w, '#000');
+      hx.addColorStop(1, 'rgba(0,0,0,0)');
+      b.fillStyle = hx;
+      b.fillRect(0, 0, w, h);
+      const hy = b.createLinearGradient(0, 0, 0, h);
+      hy.addColorStop(0, 'rgba(0,0,0,0)');
+      hy.addColorStop(fade / h, '#000');
+      hy.addColorStop(1 - fade / h, '#000');
+      hy.addColorStop(1, 'rgba(0,0,0,0)');
+      b.fillStyle = hy;
+      b.fillRect(0, 0, w, h);
+      state._doorFeather = buf;
+      return buf;
+    }
+
+    function drawSewerDoorGlow(x, y, w, h, openU) {
+      const pulse = 0.55 + 0.45 * Math.sin(Date.now() / 280);
+      ctx.save();
+      if (openU < 0.98) {
+        const cx = x + w * 0.5;
+        const cy = y + h * 0.5;
+        const rad = Math.max(w, h) * 0.78;
+        const g = ctx.createRadialGradient(cx, cy, rad * 0.38, cx, cy, rad);
+        const a = (1 - openU) * (0.22 + 0.2 * pulse);
+        g.addColorStop(0, 'rgba(255, 70, 170, 0)');
+        g.addColorStop(0.62, `rgba(255, 48, 160, ${a})`);
+        g.addColorStop(1, 'rgba(255, 40, 150, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+      }
+      if (openU > 0.02) {
+        const gx = x + w * 0.42;
+        const gy = y + h * 0.58;
+        const rad = h * 1.05;
+        const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, rad);
+        g.addColorStop(0, `rgba(255, 250, 240, ${0.62 * openU})`);
+        g.addColorStop(0.34, `rgba(255, 130, 206, ${0.3 * openU})`);
+        g.addColorStop(1, 'rgba(255, 60, 160, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(gx - rad, gy - rad, rad * 2, rad * 2);
+      }
+      ctx.restore();
+    }
+
+    function drawCityProps() {
+      if (!state.cityOrigin) return;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      drawCityCrates();
+      drawCityHeadbuttBlocks();
+      drawCityChocolate();
+      drawCitySkateboards();
+      drawCitySkateRamp();
+      drawCityVan();
+      ctx.restore();
+    }
+
+    function drawCityCrates() {
+      const scale = cityScale();
+      for (const c of state.cityObstacles || []) {
+        const img = state[c.sprite];
+        const dw = c.w * scale;
+        const dh = c.h * scale;
+        const wx = cityWorldX(c.x);
+        const wy = cityY(c.row) - dh;
+        if (isOffScreen(wx, wy, dw, dh)) continue;
+        const dx = Math.round(wx - state.camsX);
+        const dy = Math.round(wy);
+        if (img && img.complete && img.naturalWidth) {
+          ctx.drawImage(img, dx, dy, dw, dh);
+        } else {
+          ctx.fillStyle = c.type === 'dumpster' ? '#3a4a44' : '#8a5a32';
+          ctx.fillRect(dx, dy, dw, dh);
+        }
+      }
+    }
+
+    function drawCityHeadbuttBlocks() {
+      const scale = cityScale();
+      for (const b of state.cityHeadbuttBlocks || []) {
+        const pack = b.sewer
+          ? state.sewerBoxSprites && state.sewerBoxSprites[b.design]
+          : state.cityHeadbuttSprites && state.cityHeadbuttSprites[b.color];
+        const img = pack ? (b.lit ? pack.on || pack.lit : pack.off || pack.unlit) : null;
+        const dw = b.w * scale;
+        const dh = b.h * scale;
+        const wx = cityWorldX(b.x);
+        const wy = cityY(b.bottomRow - (b.bump || 0)) - dh;
+        if (isOffScreen(wx, wy, dw, dh)) continue;
+        const dx = Math.round(wx - state.camsX);
+        const dy = Math.round(wy);
+        if (img && img.complete && img.naturalWidth) ctx.drawImage(img, dx, dy, dw, dh);
+        else {
+          ctx.fillStyle = b.lit ? '#f0d060' : '#6a6458';
+          ctx.fillRect(dx, dy, dw, dh);
+        }
+      }
+    }
+
+    // Steady yellow halo, the same light the spin sheet bakes in. No landing fade.
+    function drawLooseSkateGlow(img, dx, dy, dw, dh, pulse) {
+      const cw = Math.max(1, Math.round(dw));
+      const ch = Math.max(1, Math.round(dh));
+      if (!state._skateRideBuf) state._skateRideBuf = document.createElement('canvas');
+      const buf = state._skateRideBuf;
+      if (buf.width !== cw || buf.height !== ch) {
+        buf.width = cw;
+        buf.height = ch;
+      }
+      const bx = buf.getContext('2d');
+      bx.setTransform(1, 0, 0, 1, 0, 0);
+      bx.clearRect(0, 0, cw, ch);
+      bx.imageSmoothingEnabled = false;
+      bx.drawImage(img, 0, 0, cw, ch);
+      stampSilhouetteGlow(buf, dx, dy, pulse == null ? 1 : pulse);
+    }
+
+    function drawCityChocolate() {
+      const c = state.cityChocolate;
+      if (!c || c.x == null) return;
+      const topWorld = c.world ? c.blockTop : cityY(c.topRow);
+      if (c.y >= topWorld - 0.5) return;
+      if (isOffScreen(c.x, c.y, c.ww, Math.min(c.wh, topWorld - c.y))) return;
+      const img = state.cityChocolateSprite;
+      const dx = Math.round(c.x - state.camsX);
+      const dy = Math.round(c.y);
+      const dw = c.ww;
+      const dh = c.wh;
+      ctx.save();
+      ctx.beginPath();
+      // rect height is a length, not the bottom edge. Keep only the part above the block.
+      ctx.rect(-8000, -8000, 24000, topWorld + 8000);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = false;
+      if (img && img.complete && img.naturalWidth) {
+        const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(Date.now() / 280));
+        drawLooseSkateGlow(img, dx, dy, dw, dh, pulse);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, dx, dy, dw, dh);
+      } else {
+        ctx.fillStyle = '#6b3a22';
+        ctx.fillRect(dx, dy, dw, dh);
+      }
+      ctx.restore();
+    }
+
+    function drawCitySkateboards() {
+      const boards = state.citySkateboards;
+      if (!boards) return;
+      for (const b of boards) {
+        if (b.x == null) continue;
+        const dw = b.ww;
+        const dh = b.wh;
+        if (isOffScreen(b.x, b.y, dw, dh)) continue;
+        const dx = Math.round(b.x - state.camsX);
+        const dy = Math.round(b.y);
+        if (b.phase === 'sit' || b.phase === 'ground') {
+          const img = state.citySkateRide;
+          if (img && img.complete && img.naturalWidth) {
+            drawLooseSkateGlow(img, dx, dy, dw, dh);
+            ctx.drawImage(img, dx, dy, dw, dh);
+          } else drawPixelSkate(dx, dy, 1, true);
+        } else if (!drawSheetFrame(state.citySkateSpin, CITY_SKATE_SPIN_FRAMES, 1, b.frame || 0, dx, dy, dw, dh, false)) {
+          drawPixelSkate(dx, dy, 1, true);
+        }
+      }
+    }
+
+    function drawCitySkateRamp() {
+      const scale = cityScale();
+      const img = state.citySkateRampSprite;
+      const dw = CITY_SKATE_RAMP_W * scale;
+      const dh = CITY_SKATE_RAMP_H * scale;
+      const wx = cityWorldX(CITY_SKATE_RAMP_X);
+      const wy = cityY(CITY_WALK_ROW) - dh;
+      if (isOffScreen(wx, wy, dw, dh)) return;
+      const dx = Math.round(wx - state.camsX);
+      const dy = Math.round(wy);
+      if (img && img.complete && img.naturalWidth) ctx.drawImage(img, dx, dy, dw, dh);
+      else {
+        ctx.fillStyle = '#e2c15a';
+        ctx.fillRect(dx, dy, dw, dh);
+      }
+    }
+
+    function drawCityVan() {
+      const van = state.cityVan;
+      if (!van) return;
+      const scale = cityScale();
+      const img = state.cityVanSprite;
+      const dw = CITY_VAN_W * scale;
+      const dh = CITY_VAN_H * scale;
+      const wx = cityWorldX(van.x);
+      const wy = cityY(CITY_WALK_ROW) - dh - van.bob * scale;
+      if (isOffScreen(wx, wy, dw, dh)) return;
+      const dx = Math.round(wx - state.camsX);
+      const dy = Math.round(wy);
+      ctx.save();
+      if (van.facing < 0) {
+        ctx.translate(dx + dw, dy);
+        ctx.scale(-1, 1);
+        if (img && img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, dw, dh);
+        else {
+          ctx.fillStyle = '#6a7a72';
+          ctx.fillRect(0, 0, dw, dh);
+        }
+      } else if (img && img.complete && img.naturalWidth) {
+        ctx.drawImage(img, dx, dy, dw, dh);
+      } else {
+        ctx.fillStyle = '#6a7a72';
+        ctx.fillRect(dx, dy, dw, dh);
+      }
+      ctx.restore();
+    }
+
+    function sewerBootArtX(which) {
+      if (which === 'sewer') return cityPanelOrigin('under1') + 300;
+      return cityPanelOrigin('under3') + 3416;
+    }
+
+    // Test warp. Fresh 1:20, sewer camera, city already entered. Remove before going live.
+    function placePlayerAtSewerArt(artX) {
+      const p = state.player;
+      if (!p || !state.cityOrigin) return;
+      state.enteredCity = true;
+      state.enteredJungle = true;
+      state.cityDown = true;
+      state.citySlide = null;
+      state.cityLifeGranted = true;
+      state.jungleLifeGranted = true;
+      state.cityTimeBonus = true;
+      state.sectionOrigin = state.cityOrigin;
+      const end = sewerDoorWorldX();
+      state.finish = {
+        x: end,
+        y: cityY(CITY_FLOOR_ROW),
+        w: 16,
+        h: Math.round(STAND_H * 1.15),
+      };
+      state.sectionLen = Math.max(1, end - state.cityOrigin);
+      const floorY = cityY(CITY_FLOOR_ROW);
+      applyCityBody(p);
+      p.x = cityWorldX(artX);
+      p.y = floorY - p.h;
+      p.vx = 0;
+      p.vy = 0;
+      p.onGround = true;
+      p.visible = true;
+      state.power = null;
+      state.mount = null;
+      state._camBaseY = floorY;
+      state._standCamY = floorY;
+      state.camsX = clampCityCamX(Math.max(0, Math.min(camMaxX(), p.x - worldViewW() * 0.35)));
+      state.camsY = clampCityCam(groundCamRest(floorY));
+      startSectionClock();
+      updateHud();
+    }
+
+    function placePlayerOnCityStreet(opts) {
+      const p = state.player;
+      if (!p || !state.cityOrigin) return;
+      state.enteredCity = true;
+      state.cityDown = false;
+      state.citySlide = null;
+      state.sectionOrigin = state.cityOrigin;
+      const end = sewerDoorWorldX();
+      state.finish = {
+        x: end,
+        y: cityY(CITY_FLOOR_ROW),
+        w: 16,
+        h: Math.round(STAND_H * 1.15),
+      };
+      state.sectionLen = Math.max(1, end - state.cityOrigin);
+      p.x = state.cityOrigin + 70;
+      p.y = cityY(CITY_STREET1_LOW_ROW) - p.h;
+      p.vx = 0;
+      p.vy = 0;
+      p.onGround = true;
+      state.camsX = clampCityCamX(Math.max(0, Math.min(camMaxX(), p.x - worldViewW() * 0.35)));
+      state.camsY = clampCityCam(groundCamRest(state.groundY));
+      state.power = null;
+      state.mount = null;
+      applyCityBody(p);
+      p.y = cityY(CITY_STREET1_LOW_ROW) - p.h;
+      if (!opts || opts.freshClock !== false) startSectionClock();
+      updateHud();
+    }
     function loop(ts) {
       if (!state.open) return;
       const dt = state.lastTs ? Math.min(34, ts - state.lastTs) : 16.7;
@@ -7404,7 +10754,7 @@ function makeDesertRng(seed) {
         pushInput('jump');
         e.preventDefault();
       }
-      if (['b', 'B', 'z', 'Z', 'j', 'J'].includes(e.key)) {
+      if (['b', 'B', 'z', 'Z', 'j', 'J', 'x', 'X', 'k', 'K'].includes(e.key)) {
         state.keys.action = true;
         pushInput('action');
         e.preventDefault();
@@ -7417,7 +10767,7 @@ function makeDesertRng(seed) {
       if (['ArrowUp', 'w', 'W'].includes(e.key)) state.keys.up = false;
       if (['ArrowDown', 's', 'S'].includes(e.key)) state.keys.down = false;
       if (e.key === ' ' || e.key === 'Spacebar') state.keys.jump = false;
-      if (['b', 'B', 'z', 'Z', 'j', 'J'].includes(e.key)) state.keys.action = false;
+      if (['b', 'B', 'z', 'Z', 'j', 'J', 'x', 'X', 'k', 'K'].includes(e.key)) state.keys.action = false;
     });
     window.addEventListener('resize', () => {
       if (state.open) resize();
@@ -7439,40 +10789,52 @@ function makeDesertRng(seed) {
       }
       startRun(true);
     });
-    // TEMPORARY DEMO: Skip to Jungle. Delete this block and DEMO_SKIP_TO_JUNGLE to remove it.
-    if (DEMO_SKIP_TO_JUNGLE) {
+    // TEMPORARY TEST BUTTONS. Set DEMO_STAGE_SKIPS false (or delete this block) to remove both.
+    if (DEMO_STAGE_SKIPS) {
       const startBtn = overlay.querySelector('[data-ccg-start]');
-      const skipBtn = document.createElement('button');
-      skipBtn.type = 'button';
-      skipBtn.className = 'ccps1-demo-skip-jungle';
-      skipBtn.setAttribute('data-ccg-skip-jungle', '');
-      skipBtn.textContent = 'Skip to Jungle';
-      if (startBtn) startBtn.insertAdjacentElement('afterend', skipBtn);
+      const skipRow = document.createElement('div');
+      skipRow.className = 'ccps1-demo-skip-row';
+      const addSkip = (label, attr, arm) => {
+        const skipBtn = document.createElement('button');
+        skipBtn.type = 'button';
+        skipBtn.className = 'ccps1-demo-skip';
+        skipBtn.setAttribute(attr, '');
+        skipBtn.textContent = label;
+        skipBtn.addEventListener('click', () => {
+          if (state.alreadyWon) {
+            showPanel('ALREADY WON', 'One code per player. You already claimed yours.', {
+              hideRetry: true,
+            });
+            return;
+          }
+          if (state.lives <= 0) {
+            showOutOfTries();
+            return;
+          }
+          arm();
+          startRun(true);
+        });
+        skipRow.appendChild(skipBtn);
+      };
+      addSkip('Skip to Jungle', 'data-ccg-skip-jungle', () => {
+        state._demoSkipJungle = true;
+      });
+      addSkip('Skip to City', 'data-ccg-skip-city', () => {
+        state._bootCity = true;
+      });
+      if (startBtn) startBtn.insertAdjacentElement('afterend', skipRow);
       if (!document.getElementById('ccps1-demo-skip-css')) {
         const skipCss = document.createElement('style');
         skipCss.id = 'ccps1-demo-skip-css';
         skipCss.textContent = `
-.ccps1-demo-skip-jungle{
-  margin-top:.35rem;border:3px solid #ffd34d;background:transparent;color:#ffd34d;
+.ccps1-demo-skip-row{display:flex;gap:.4rem;justify-content:center;flex-wrap:wrap;margin-top:.35rem;max-width:22rem;}
+.ccps1-demo-skip{
+  flex:1 1 8rem;border:3px solid #ffd34d;background:transparent;color:#ffd34d;
   font-family:"Press Start 2P",ui-monospace,monospace;font-size:.42rem;line-height:1.55;
-  padding:.65rem .7rem;cursor:pointer;max-width:16rem;text-align:center;
+  padding:.65rem .7rem;cursor:pointer;text-align:center;
 }`;
         document.head.appendChild(skipCss);
       }
-      skipBtn.addEventListener('click', () => {
-        if (state.alreadyWon) {
-          showPanel('ALREADY WON', 'One code per player. You already claimed yours.', {
-            hideRetry: true,
-          });
-          return;
-        }
-        if (state.lives <= 0) {
-          showOutOfTries();
-          return;
-        }
-        state._demoSkipJungle = true;
-        startRun(true);
-      });
     }
     overlay.querySelector('[data-ccg-retry]').addEventListener('click', () => {
       if (state.lives <= 0) return showOutOfTries();
@@ -9340,11 +12702,8 @@ function makeDesertRng(seed) {
           state.debugFreezePlayer = true;
         } else if (kind === 'win') {
           state.running = false;
-          showPanel(
-            'YOU WIN',
-            isStaticDemo ? 'DEMO CLEAR. No store code in this build.' : 'CODE COMING SOON',
-            {
-              comingSoon: true,
+          showPanel('YOU WIN', 'CODE COMING SOON', {
+            comingSoon: true,
             endsAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
           });
         } else if (kind === 'death' || kind === 'death-flip' || kind === 'die') {

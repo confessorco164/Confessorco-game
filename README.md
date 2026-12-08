@@ -1,10 +1,10 @@
 # Confessor Co Game Demo
 
-Standalone static demo of the Confessor Co desert side-scroller (v36 HUD build).
+Standalone static demo of the Confessor Co side-scroller.
 
 - Fully static: no Shopify, no APIs, no tokens, no real discount codes.
-- Winning shows a DEMO message only.
-- Phone-friendly character select + full desert run.
+- Walking through the sewer door fades out and returns to character select.
+- Phone-friendly character select and a full run.
 
 ## Local preview
 
