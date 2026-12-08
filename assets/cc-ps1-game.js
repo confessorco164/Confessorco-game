@@ -645,20 +645,34 @@ function makeDesertRng(seed) {
       }
       const isNavy = fileName.indexOf('navy') >= 0;
       const isCityActor = fileName.indexOf('city-dog') >= 0 || fileName.indexOf('city-rat') >= 0;
+      // Only the player sheets may use the short walk/jump/mount attrs.
+      // cheetah-walk, frog-jump, and panther-mount must not inherit those.
+      const playerSheet =
+        key === 'walk' || key === 'walk-sheet'
+          ? 'walk'
+          : key === 'idle'
+            ? 'idle'
+            : key === 'jump' || key === 'jump-sheet'
+              ? 'jump'
+              : key === 'mount' || key === 'mount-sheet'
+                ? 'mount'
+                : key === 'climb' || key === 'climb-sheet'
+                  ? 'climb'
+                  : '';
       // Exact attr first. Generic walk/idle/jump/mount fallbacks are white-only  - 
       // never let them redirect *-navy.webp lookups to the white sheets.
       const attr =
         root.getAttribute(`data-ccps1-${key}`) ||
         root.getAttribute(`data-ccps1-${fileName}`) ||
-        (!isNavy && !isCityActor && fileName.indexOf('walk') >= 0
+        (!isNavy && !isCityActor && playerSheet === 'walk'
           ? root.getAttribute('data-ccps1-walk') || root.getAttribute('data-ccps1-walk-sheet')
           : null) ||
-        (!isNavy && fileName.indexOf('idle') >= 0 ? root.getAttribute('data-ccps1-idle') : null) ||
-        (!isNavy && fileName.indexOf('jump') >= 0
+        (!isNavy && playerSheet === 'idle' ? root.getAttribute('data-ccps1-idle') : null) ||
+        (!isNavy && playerSheet === 'jump'
           ? root.getAttribute('data-ccps1-jump') || root.getAttribute('data-ccps1-jump-sheet')
           : null) ||
-        (!isNavy && fileName.indexOf('mount') >= 0 ? root.getAttribute('data-ccps1-mount') : null) ||
-        (!isNavy && fileName.indexOf('climb') >= 0
+        (!isNavy && playerSheet === 'mount' ? root.getAttribute('data-ccps1-mount') : null) ||
+        (!isNavy && playerSheet === 'climb'
           ? root.getAttribute('data-ccps1-climb') || root.getAttribute('data-ccps1-climb-sheet')
           : null) ||
         (fileName.indexOf('bike-dust') >= 0
