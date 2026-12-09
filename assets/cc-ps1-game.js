@@ -403,14 +403,14 @@ function makeDesertRng(seed) {
 .ccps1-game__pad{width:100%!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:.35rem!important;padding:.45rem .55rem calc(max(env(safe-area-inset-bottom,0px),0px) + 70px) .55rem!important;box-sizing:border-box!important;background:linear-gradient(180deg,#1e2430 0%,#181c26 100%)!important;flex:0 0 auto!important;min-height:0!important;touch-action:manipulation!important;-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
 .ccps1-game__dpad{display:grid!important;grid-template-columns:42px 42px 42px!important;grid-template-rows:42px 42px 42px!important;width:126px!important;height:126px!important;gap:0!important;flex-shrink:0!important}
 .ccps1-game__pad button{min-height:42px!important;min-width:42px!important;border:2px solid #0a0c10!important;touch-action:manipulation!important;-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent!important}
-.ccps1-game__a,.ccps1-game__b{width:54px!important;height:54px!important;font-size:.7rem!important;box-shadow:0 3px 0 #0a0c10!important}
-.ccps1-game__b{width:48px!important;height:48px!important;margin-bottom:.45rem!important}
+.ccps1-game__a,.ccps1-game__b{width:68px!important;height:68px!important;font-size:.88rem!important;box-shadow:0 3px 0 #0a0c10!important}
+.ccps1-game__b{width:60px!important;height:60px!important;margin-bottom:.45rem!important}
 .ccps1-game__brand{font-size:.28rem!important;padding:.06rem .4rem .45rem!important;flex:0 0 auto!important;-webkit-user-select:none!important;user-select:none!important}
 @media (min-width:768px){
   .ccps1-game__dpad{grid-template-columns:48px 48px 48px!important;grid-template-rows:48px 48px 48px!important;width:144px!important;height:144px!important}
   .ccps1-game__pad button{min-height:48px!important;min-width:48px!important}
-  .ccps1-game__a,.ccps1-game__b{width:64px!important;height:64px!important}
-  .ccps1-game__b{width:56px!important;height:56px!important}
+  .ccps1-game__a,.ccps1-game__b{width:80px!important;height:80px!important}
+  .ccps1-game__b{width:70px!important;height:70px!important}
 }
 @media (orientation:landscape) and (max-height:500px){
   .ccps1-game__shell{flex-direction:row!important;flex-wrap:wrap!important}
@@ -1006,6 +1006,7 @@ function makeDesertRng(seed) {
         bikeH: 56,
       };
       state.power = null;
+      notePowerLoss();
       pushInput('bike_dismount');
       updateHud();
     }
@@ -3452,7 +3453,7 @@ function makeDesertRng(seed) {
       drawHudText(hudCtx, tokenStr, pad, sideY, sideScale, '#f2d56b');
       drawHudText(hudCtx, clock, clockX, timerY, timerScale, low ? '#ff6b4a' : '#ffffff');
       if (state.timeBonusUntil && Date.now() < state.timeBonusUntil) {
-        drawHudText(hudCtx, '+50', clockX + clockW + 4, timerY, Math.max(2, timerScale - 1), '#ffe08a');
+        drawHudText(hudCtx, '+60', clockX + clockW + 4, timerY, Math.max(2, timerScale - 1), '#ffe08a');
       }
       {
         const pulse = state.livesPulseUntil && Date.now() < state.livesPulseUntil;
@@ -3831,6 +3832,7 @@ function makeDesertRng(seed) {
         state.cityLifeGranted = true;
         placePlayerOnCityStreet();
       }
+      audioBeginRun();
       state.running = true;
       state.lastTs = 0;
       state.hintUntil = 0;
@@ -3913,11 +3915,80 @@ function makeDesertRng(seed) {
       if (u >= 1 && !state.fireworks && !state._won) startFireworks();
     }
 
-    // The man-cave ending replaces this body later. The door calls it once
-    // he has walked into the light and the screen has faded.
+    const ENDING_MS = [222, 222, 222, 222, 222, 222, 222, 222, 222, 222, 222, 1400];
+    const ZOOM_MS = [150, 140, 130, 120, 110, 110, 900, 1100, 160, 130, 220, 1800];
+    const ENDER_FADE_MS = 400;
+
+    function enderTotal() {
+      let n = 0;
+      for (let i = 0; i < 12; i++) n += ENDING_MS[i] + ZOOM_MS[i];
+      return n;
+    }
+
+    function enderFrameAt(t) {
+      let acc = 0;
+      for (let i = 0; i < 12; i++) {
+        if (t < acc + ENDING_MS[i]) return { set: 'ending', i };
+        acc += ENDING_MS[i];
+      }
+      for (let i = 0; i < 12; i++) {
+        if (t < acc + ZOOM_MS[i]) return { set: 'zoom', i };
+        acc += ZOOM_MS[i];
+      }
+      return null;
+    }
+
+    // Start loading the man-cave frames at the door prompt. Missing frames
+    // stay black; the walk to the door does not wait on them.
+    function preloadEnderFrames() {
+      if (state._enderPreload) return;
+      state._enderPreload = true;
+      state.enderFrames = [];
+      state.zoomFrames = [];
+      for (let i = 1; i <= 12; i++) {
+        const n = String(i).padStart(2, '0');
+        state.enderFrames.push(loadThemeImage(`cc-ps1-ending-${n}.webp`, ''));
+        state.zoomFrames.push(loadThemeImage(`cc-ps1-zoom-${n}.webp`, ''));
+      }
+    }
+
+    // Door fade is already black. Play the couch, then the same win panel as before.
     function playEnderScene() {
-      if (state.fireworks || state._won) return;
-      startFireworks();
+      if (state.ender || state._won) return;
+      preloadEnderFrames();
+      state.ender = { t: 0, done: false };
+    }
+
+    function updateEnder(dt) {
+      const en = state.ender;
+      if (!en || en.done) return;
+      en.t += dt || 0;
+      if (en.t < enderTotal()) return;
+      en.done = true;
+      en.t = enderTotal();
+      close();
+    }
+
+    function drawEnder() {
+      const en = state.ender;
+      if (!en) return;
+      const w = viewW();
+      const h = viewH();
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, w, h);
+      const frame = enderFrameAt(en.t);
+      const list = frame && (frame.set === 'zoom' ? state.zoomFrames : state.enderFrames);
+      const img = list && list[frame.i];
+      ctx.globalAlpha = Math.max(0, Math.min(1, en.t / ENDER_FADE_MS));
+      if (img && img.complete && img.naturalWidth) {
+        const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+        const dw = Math.round(img.naturalWidth * scale);
+        const dh = Math.round(img.naturalHeight * scale);
+        ctx.drawImage(img, Math.round((w - dw) / 2), Math.round((h - dh) / 2), dw, dh);
+      }
+      ctx.restore();
     }
 
     function startFireworks() {
@@ -4048,6 +4119,7 @@ function makeDesertRng(seed) {
       p.visible = false;
       p.vx = 0;
       p.vy = 0;
+      duckMusic(playSfx('death'));
       updateHud();
     }
 
@@ -4141,6 +4213,7 @@ function makeDesertRng(seed) {
       state.chocolateGlow = false;
       state.chocolateUntil = 0;
       state.lives = Math.max(1, (state.lives | 0) - 1);
+      notePowerLoss();
       pushInput('chocolate_expired');
       updateHud();
     }
@@ -4161,6 +4234,7 @@ function makeDesertRng(seed) {
     function losePower() {
       const wasBike = state.power === 'bike';
       const wasPanther = state.power === 'panther';
+      const wasSkate = state.power === 'skate';
       const p = state.player;
       state.power = null;
       state.skateRide = null;
@@ -4200,6 +4274,7 @@ function makeDesertRng(seed) {
           surfaceY: state.groundY,
         });
       }
+      if (wasBike || wasPanther || wasSkate) notePowerLoss();
       pushInput('power_lost');
       updateHud();
     }
@@ -4218,6 +4293,7 @@ function makeDesertRng(seed) {
       state.mount = null;
       state.pendingBike = false;
       state.pendingPanther = false;
+      notePowerLoss();
       state.bikeDust = { phase: 'off', t: 0, frame: 0 };
       state.jumpAnim = null; // never show on-foot jump frames from a mount hit
       state.animT = 0;
@@ -4960,6 +5036,7 @@ function makeDesertRng(seed) {
         owner._bonked = true;
         owner.hit = true;
         owner.lit = true;
+        playSfx('headbutt');
         owner.bounce = 8;
         if (r.block) r.block.bump = CITY_HEADBUTT_BUMP;
         if (r.onReward) r.onReward(owner);
@@ -5097,6 +5174,7 @@ function makeDesertRng(seed) {
     function tickFinale(dt) {
       if (state.flagSlide) updateFlagSlide(dt);
       if (state.fireworks) updateFireworks(dt);
+      if (state.ender) updateEnder(dt);
     }
 
     // Ease toward the shared standing rest. Jumps do not change restCam.
@@ -5216,7 +5294,8 @@ function makeDesertRng(seed) {
 
     function step(dt) {
       // Ending keeps moving even if a later return pauses the rest of the step.
-      if (state.flagSlide || state.fireworks) tickFinale(dt);
+      if (state.flagSlide || state.fireworks || state.ender) tickFinale(dt);
+      updateGameAudio(dt);
       if (!state.running && !state.cutscene && !state.death) return;
       if (state.cutscene) {
         updateCutscene(dt);
@@ -5517,9 +5596,15 @@ function makeDesertRng(seed) {
           if (!state.power) {
             // Start at takeoff/airborne frame  -  no ground crouch delay
             state.jumpAnim = { t: 0, landedT: null, started: true, frame: 4, launched: true };
+            playSfx('jump');
             pushInput('jump');
           } else {
             state.jumpAnim = null; // bike/skate: seated / board air draw
+            if (state.power === 'skate') {
+              playSfx('skate-jump');
+              state._skateJumped = true;
+              state._skateAir = false;
+            }
             pushInput(state.power === 'skate' ? 'ollie' : 'jump');
           }
           if (state._colLog && state._colLog.active) {
@@ -5624,6 +5709,12 @@ function makeDesertRng(seed) {
             } else p.onGround = false;
           }
           if (state.power === 'skate') updateSkateTilt(p, dt);
+          if (state._skateJumped && !p.onGround) state._skateAir = true;
+          if (state._skateJumped && state._skateAir && p.onGround) {
+            playSfx('skate-land');
+            state._skateJumped = false;
+            state._skateAir = false;
+          }
           // Stomp checks run after landing resolves vy to 0; keep approach vy for one frame.
           if (vyBeforeLand > 0.2) p._stompVy = vyBeforeLand;
           else if (p.vy > 0.2) p._stompVy = p.vy;
@@ -5934,6 +6025,7 @@ function makeDesertRng(seed) {
           ch.vx = -Math.abs(ch.vx);
         }
         ch.y = (ch.surfaceY != null ? ch.surfaceY : state.groundY) - ch.h;
+        noteCheetahHeard(ch);
       }
       stepCityPatrol(dt, scale);
       stepCityHeadbutt(dt);
@@ -6029,6 +6121,7 @@ function makeDesertRng(seed) {
           sc.vx = 0;
           sc.flip = 0;
           pushInput('stomp');
+          playSfx('stomp');
           continue;
         }
         const scSurface =
@@ -6077,6 +6170,7 @@ function makeDesertRng(seed) {
           ch.vx = 0;
           ch.flip = 0;
           pushInput('stomp');
+          playSfx('stomp');
           continue;
         }
         if (!aabb(p, ch)) continue;
@@ -6117,6 +6211,7 @@ function makeDesertRng(seed) {
           fr.vx = 0;
           fr.flip = 0;
           pushInput('stomp');
+          playSfx('stomp');
           continue;
         }
         if (takeChocolateHit()) {
@@ -8679,6 +8774,7 @@ function makeDesertRng(seed) {
         }
       }
       drawFireworks();
+      if (state.ender) drawEnder();
       if (state.intro) drawIntroHowTo();
     }
 
@@ -9310,6 +9406,7 @@ function makeDesertRng(seed) {
       };
       (state.dogs || []).forEach(place);
       (state.rats || []).forEach(place);
+      (state.dogs || []).forEach(noteDogHeard);
       if (state.enteredCity && state.cityPxWidth) {
         const end = sewerDoorWorldX();
         state.finish = state.finish || { w: 16, h: Math.round(STAND_H * 1.15) };
@@ -9626,7 +9723,7 @@ function makeDesertRng(seed) {
       state.sectionOrigin = state.cityOrigin;
       if (!state.cityTimeBonus) {
         state.cityTimeBonus = true;
-        state.levelStartedAt += 50000;
+        state.levelStartedAt += 60000;
         state.timeBonusUntil = Date.now() + 1200;
         pushInput('city_time_bonus');
       }
@@ -9702,6 +9799,7 @@ function makeDesertRng(seed) {
             en.dir = 0;
             en.flip = 0;
             pushInput('stomp');
+            playSfx('stomp');
             continue;
           }
           if (takeChocolateHit()) {
@@ -9774,6 +9872,7 @@ function makeDesertRng(seed) {
           state.doorT = 0;
           state.doorPlayerAlpha = 1;
           if (!state.doorClockAt) state.doorClockAt = Date.now();
+          preloadEnderFrames();
           pushInput('door_prompt');
         }
         return false;
@@ -9839,8 +9938,7 @@ function makeDesertRng(seed) {
       }
       if (state.doorPhase === 'fade' && state.doorT > 1100) {
         state.doorPhase = 'done';
-        // DEMO: fade is done. Back to character select. No ender scene.
-        close();
+        playEnderScene();
       }
       return true;
     }
@@ -10599,7 +10697,7 @@ function makeDesertRng(seed) {
       if (!state.open) return;
       const dt = state.lastTs ? Math.min(34, ts - state.lastTs) : 16.7;
       state.lastTs = ts;
-      const finaleOn = !!(state.flagSlide || state.fireworks);
+      const finaleOn = !!(state.flagSlide || state.fireworks || state.ender);
       const stepping = !state.stageFx && (state.running || state.cutscene);
       if (finaleOn && !stepping) tickFinale(dt);
       if (state.stageFx) {
@@ -10668,6 +10766,7 @@ function makeDesertRng(seed) {
       hideBanner();
       document.documentElement.style.overflow = '';
       cancelAnimationFrame(state.raf);
+      audioStopAll();
       if (!fromLose) refreshOffer();
     }
 
@@ -10857,6 +10956,391 @@ function makeDesertRng(seed) {
 
     refreshOffer();
 
+    // One context. Loops are BufferSources. Per-sound gain is the recorded volume.
+    const AUDIO_MUSIC = {
+      desert: 'cc-ps1-music-desert.mp3',
+      jungle: 'cc-ps1-music-jungle.mp3',
+      city: 'cc-ps1-music-city.mp3',
+    };
+    const AUDIO_SFX = {
+      jump: ['cc-ps1-sfx-jump.mp3', 0.85],
+      'skate-jump': ['cc-ps1-sfx-skate-jump.mp3', 1],
+      'skate-land': ['cc-ps1-sfx-skate-land.mp3', 1],
+      stomp: ['cc-ps1-sfx-stomp.mp3', 0.9],
+      headbutt: ['cc-ps1-sfx-headbutt.mp3', 1],
+      death: ['cc-ps1-sfx-death.mp3', 1],
+      'power-loss': ['cc-ps1-sfx-powerup-loss.mp3', 1],
+      cheetah: ['cc-ps1-sfx-cheetah.mp3', 0.9],
+      dog: ['cc-ps1-sfx-dog-growl.mp3', 0.9],
+    };
+    const BIKE_LOOP_START = 4.605714;
+    const BIKE_LOOP_END = 6.112653;
+    const MUSIC_FADE_S = 1.5;
+
+    function audioCtxOk() {
+      return window.AudioContext || window.webkitAudioContext;
+    }
+
+    function ensureAudio() {
+      const AC = audioCtxOk();
+      if (!AC) return null;
+      if (state.audio && state.audio.ctx) {
+        if (state.audio.ctx.state === 'suspended') state.audio.ctx.resume();
+        return state.audio;
+      }
+      const ctx = new AC();
+      const master = ctx.createGain();
+      const music = ctx.createGain();
+      const sfx = ctx.createGain();
+      music.gain.value = 1;
+      sfx.gain.value = 1;
+      master.gain.value = 1;
+      music.connect(master);
+      sfx.connect(master);
+      master.connect(ctx.destination);
+      state.audio = {
+        ctx,
+        master,
+        music,
+        sfx,
+        bufs: {},
+        pending: {},
+        current: null,
+        bike: null,
+        skate: null,
+        bikeOn: false,
+        skateOn: false,
+        blurred: false,
+      };
+      if (ctx.state === 'suspended') ctx.resume();
+      preloadAudio();
+      return state.audio;
+    }
+
+    function preloadAudio() {
+      const a = state.audio;
+      if (!a) return;
+      const names = Object.keys(AUDIO_MUSIC)
+        .map((k) => AUDIO_MUSIC[k])
+        .concat(Object.keys(AUDIO_SFX).map((k) => AUDIO_SFX[k][0]))
+        .concat(['cc-ps1-sfx-dirtbike.mp3', 'cc-ps1-sfx-skate-roll.mp3']);
+      names.forEach((name) => {
+        if (a.bufs[name] || a.pending[name]) return;
+        const url = themeAssetUrl(name);
+        if (!url) return;
+        a.pending[name] = true;
+        fetch(url)
+          .then((res) => {
+            if (!res.ok) throw new Error('missing');
+            return res.arrayBuffer();
+          })
+          .then((raw) => a.ctx.decodeAudioData(raw))
+          .then((buf) => {
+            a.bufs[name] = buf;
+          })
+          .catch(() => {})
+          .finally(() => {
+            a.pending[name] = false;
+          });
+      });
+    }
+
+    function unlockAudio() {
+      state.audioBlurred = false;
+      if (state.audio) state.audio.blurred = false;
+      ensureAudio();
+    }
+
+    function stopSource(node, when) {
+      if (!node) return;
+      try {
+        node.stop(when || 0);
+      } catch (_) {}
+    }
+
+    function playSfx(id) {
+      const a = ensureAudio();
+      const spec = AUDIO_SFX[id];
+      if (!a || !spec) return 0;
+      const buf = a.bufs[spec[0]];
+      if (!buf) return 0;
+      const src = a.ctx.createBufferSource();
+      const gain = a.ctx.createGain();
+      src.buffer = buf;
+      gain.gain.value = spec[1];
+      src.connect(gain);
+      gain.connect(a.sfx);
+      src.start(0);
+      return buf.duration || 0;
+    }
+
+    function duckMusic() {
+      const a = state.audio;
+      if (!a) return;
+      const now = a.ctx.currentTime;
+      const g = a.music.gain;
+      const hold = arguments[0] || 0.4;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0001, g.value), now);
+      g.linearRampToValueAtTime(0.6, now + 0.15);
+      g.setValueAtTime(0.6, now + 0.15 + hold);
+      g.linearRampToValueAtTime(1, now + 0.15 + hold + 0.4);
+    }
+
+    function notePowerLoss() {
+      const dur = playSfx('power-loss');
+      duckMusic(dur);
+    }
+
+    function spawnLoop(file, vol, loopStart, loopEnd, offset) {
+      const a = ensureAudio();
+      if (!a) return null;
+      const buf = a.bufs[file];
+      if (!buf) return null;
+      const src = a.ctx.createBufferSource();
+      const gain = a.ctx.createGain();
+      src.buffer = buf;
+      src.loop = true;
+      const end = Math.min(loopEnd || buf.duration, buf.duration);
+      const startAt = Math.min(loopStart || 0, Math.max(0, end - 0.05));
+      src.loopStart = startAt;
+      src.loopEnd = Math.max(startAt + 0.05, end);
+      gain.gain.value = vol;
+      src.connect(gain);
+      gain.connect(a.sfx);
+      src.start(0, offset || 0);
+      return { src, gain };
+    }
+
+    function fadeStop(entry, ms) {
+      if (!entry) return;
+      const a = state.audio;
+      const now = a.ctx.currentTime;
+      const sec = Math.max(0.005, (ms || 8) / 1000);
+      try {
+        entry.gain.gain.cancelScheduledValues(now);
+        entry.gain.gain.setValueAtTime(Math.max(0.0001, entry.gain.gain.value), now);
+        entry.gain.gain.linearRampToValueAtTime(0.0001, now + sec);
+      } catch (_) {}
+      stopSource(entry.src, now + sec + 0.01);
+    }
+
+    function updateRideLoops() {
+      const a = state.audio;
+      if (!a) return;
+      const p = state.player;
+      const holding = !!(state.keys.left || state.keys.right);
+      const alive = state.running && !state.death && !state.ender && !a.blurred && p;
+      const bikeOn = !!(alive && state.power === 'bike' && !state.mount && holding);
+      if (bikeOn && !a.bikeOn) {
+        a.bike = spawnLoop('cc-ps1-sfx-dirtbike.mp3', 0.85, BIKE_LOOP_START, BIKE_LOOP_END, 0);
+        a.bikeOn = !!a.bike;
+      } else if (!bikeOn && a.bikeOn) {
+        fadeStop(a.bike, 8);
+        a.bike = null;
+        a.bikeOn = false;
+      }
+      const skateOn = !!(
+        alive &&
+        state.power === 'skate' &&
+        !state.mount &&
+        p.onGround &&
+        holding
+      );
+      if (skateOn && !a.skateOn) {
+        const buf = a.bufs['cc-ps1-sfx-skate-roll.mp3'];
+        a.skate = buf ? spawnLoop('cc-ps1-sfx-skate-roll.mp3', 0.85, 0, buf.duration, 0) : null;
+        a.skateOn = !!a.skate;
+      } else if (!skateOn && a.skateOn) {
+        stopSource(a.skate && a.skate.src);
+        a.skate = null;
+        a.skateOn = false;
+      }
+    }
+
+    function equalRamp(fromNode, toNode) {
+      const a = state.audio;
+      const now = a.ctx.currentTime;
+      const n = 24;
+      const out = new Float32Array(n);
+      const inn = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1);
+        const th = t * (Math.PI / 2);
+        out[i] = Math.max(0.0001, Math.cos(th));
+        inn[i] = Math.max(0.0001, Math.sin(th));
+      }
+      try {
+        fromNode.gain.cancelScheduledValues(now);
+        toNode.gain.cancelScheduledValues(now);
+        fromNode.gain.setValueCurveAtTime(out, now, MUSIC_FADE_S);
+        toNode.gain.setValueCurveAtTime(inn, now, MUSIC_FADE_S);
+      } catch (_) {}
+    }
+
+    function startMusicNode(id, gainValue) {
+      const a = state.audio;
+      const file = AUDIO_MUSIC[id];
+      const buf = file && a.bufs[file];
+      if (!buf) return null;
+      const src = a.ctx.createBufferSource();
+      const gain = a.ctx.createGain();
+      src.buffer = buf;
+      src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = buf.duration;
+      gain.gain.value = gainValue;
+      src.connect(gain);
+      gain.connect(a.music);
+      src.start(0);
+      return { id, src, gain };
+    }
+
+    function stopMusicEntry(entry, delay) {
+      if (!entry) return;
+      stopSource(entry.src, state.audio.ctx.currentTime + (delay || 0));
+    }
+
+    function playMusic(id, fadeIn) {
+      const a = ensureAudio();
+      if (!a || !id) return;
+      if (a.current && a.current.id === id && !a.outgoing) return;
+      if (a.outgoing) {
+        stopMusicEntry(a.outgoing, 0);
+        a.outgoing = null;
+      }
+      const next = startMusicNode(id, fadeIn ? 0.0001 : 1);
+      if (!next) return;
+      if (fadeIn && a.current) {
+        equalRamp(a.current.gain, next.gain);
+        const old = a.current;
+        a.outgoing = old;
+        stopMusicEntry(old, MUSIC_FADE_S + 0.03);
+        a.ctx.setTimeout = a.ctx.setTimeout;
+        const doneAt = a.ctx.currentTime + MUSIC_FADE_S + 0.05;
+        old.stopAt = doneAt;
+      } else if (a.current) {
+        stopMusicEntry(a.current, 0);
+      }
+      a.current = next;
+    }
+
+    function fadeMusicOut() {
+      const a = state.audio;
+      if (!a || !a.current) return;
+      const now = a.ctx.currentTime;
+      try {
+        a.current.gain.gain.cancelScheduledValues(now);
+        a.current.gain.gain.setValueAtTime(Math.max(0.0001, a.current.gain.gain.value), now);
+        a.current.gain.gain.linearRampToValueAtTime(0.0001, now + MUSIC_FADE_S);
+      } catch (_) {}
+      stopMusicEntry(a.current, MUSIC_FADE_S + 0.03);
+      a.outgoing = a.current;
+      a.current = null;
+    }
+
+    function musicWanted() {
+      if (!state.running || state.intro || state.ender || state._won) return null;
+      const p = state.player;
+      const mid = p ? p.x + p.w * 0.5 : 0;
+      if (state.cityOrigin) {
+        const fadeW = Math.max(WORLD_BLEND_W_MIN, Math.round((viewW() || 390) * WORLD_BLEND_SCREENS));
+        if (state.enteredCity || mid >= state.cityOrigin - fadeW) return 'city';
+      }
+      if (state.enteredJungle || (state.blend && mid >= state.blend.start)) return 'jungle';
+      return 'desert';
+    }
+
+    function updateGameAudio() {
+      const a = state.audio;
+      if (!a) return;
+      if (a.ctx.state === 'suspended') a.ctx.resume();
+      const want = musicWanted();
+      if (!want) {
+        if (a.current) fadeMusicOut();
+      } else if (!a.current || a.current.id !== want) {
+        playMusic(want, !!a.current);
+      }
+      if (a.outgoing && a.outgoing.stopAt && a.ctx.currentTime >= a.outgoing.stopAt) {
+        a.outgoing = null;
+      }
+      updateRideLoops();
+    }
+
+    function audioBeginRun() {
+      unlockAudio();
+      const a = state.audio;
+      if (!a) return;
+      stopMusicEntry(a.current, 0);
+      stopMusicEntry(a.outgoing, 0);
+      fadeStop(a.bike, 5);
+      stopSource(a.skate && a.skate.src);
+      a.current = null;
+      a.outgoing = null;
+      a.bike = null;
+      a.bikeOn = false;
+      a.skate = null;
+      a.skateOn = false;
+      a.music.gain.cancelScheduledValues(a.ctx.currentTime);
+      a.music.gain.value = 1;
+      const forced = state.enteredCity ? 'city' : state.enteredJungle ? 'jungle' : 'desert';
+      const node = startMusicNode(forced, 1);
+      if (node) a.current = node;
+    }
+
+    function audioStopAll() {
+      const a = state.audio;
+      if (!a) return;
+      stopMusicEntry(a.current, 0);
+      stopMusicEntry(a.outgoing, 0);
+      fadeStop(a.bike, 5);
+      stopSource(a.skate && a.skate.src);
+      a.current = null;
+      a.outgoing = null;
+      a.bike = null;
+      a.bikeOn = false;
+      a.skate = null;
+      a.skateOn = false;
+    }
+
+    function audioOnScreen(actor) {
+      if (!actor) return false;
+      const camX = state.camsX || 0;
+      const camY = state.camsY || 0;
+      const vw = worldViewW();
+      const vh = worldViewH();
+      const left = actor.x - camX;
+      const top = actor.y - camY;
+      const w = actor.w || 8;
+      const h = actor.h || 8;
+      return left + w > 0 && left < vw && top + h > 0 && top < vh;
+    }
+
+    function noteCheetahHeard(ch) {
+      if (!ch || ch.dead || ch._heard || !audioOnScreen(ch)) return;
+      ch._heard = true;
+      playSfx('cheetah');
+    }
+
+    function noteDogHeard(dog) {
+      if (!dog || dog.dead || dog._heard || !audioOnScreen(dog)) return;
+      dog._heard = true;
+      playSfx('dog');
+    }
+
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio);
+    window.addEventListener('blur', () => {
+      if (state.audio) state.audio.blurred = true;
+      const a = state.audio;
+      if (!a) return;
+      if (a.bikeOn) {
+        fadeStop(a.bike, 8);
+        a.bike = null;
+        a.bikeOn = false;
+      }
+    });
     const api = {
       open,
       close,
