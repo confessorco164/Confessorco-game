@@ -10782,6 +10782,7 @@ function makeDesertRng(seed) {
         pushInput(key);
       };
       const off = (e) => {
+        if (key === 'jump' || key === 'action') unlockAudio();
         e.preventDefault();
         state.keys[key] = false;
       };
@@ -10796,6 +10797,11 @@ function makeDesertRng(seed) {
     bindHold('[data-ccg-down]', 'down');
     bindHold('[data-ccg-action]', 'action');
     bindHold('[data-ccg-jump]', 'jump');
+    ['[data-ccg-action]', '[data-ccg-jump]'].forEach((selector) => {
+      const node = overlay.querySelector(selector);
+      if (!node) return;
+      node.addEventListener('touchend', unlockAudio, { passive: true });
+    });
 
     // Keep taps on the pad from scrolling the page or selecting text (Safari)
     const padNode = overlay.querySelector('[data-ccg-pad]');
@@ -10886,10 +10892,19 @@ function makeDesertRng(seed) {
       if (state.open) resize();
     });
 
-    btn.addEventListener('click', open);
+    btn.addEventListener('pointerup', unlockAudio, { passive: true });
+    btn.addEventListener('touchend', unlockAudio, { passive: true });
+    btn.addEventListener('click', () => {
+      unlockAudio();
+      open();
+    });
     overlay.querySelector('[data-ccg-close]').addEventListener('click', () => close());
     overlay.querySelector('[data-ccg-done]').addEventListener('click', () => close());
-    overlay.querySelector('[data-ccg-start]').addEventListener('click', () => {
+    const startBtn = overlay.querySelector('[data-ccg-start]');
+    startBtn.addEventListener('pointerup', unlockAudio, { passive: true });
+    startBtn.addEventListener('touchend', unlockAudio, { passive: true });
+    startBtn.addEventListener('click', () => {
+      unlockAudio();
       if (state.alreadyWon) {
         showPanel('ALREADY WON', 'One code per player. You already claimed yours.', {
           hideRetry: true,
@@ -10981,6 +10996,22 @@ function makeDesertRng(seed) {
       return window.AudioContext || window.webkitAudioContext;
     }
 
+    function armAudioSession() {
+      const session = navigator.audioSession;
+      if (!session) return;
+      try {
+        session.type = 'playback';
+      } catch (_) {}
+    }
+
+    function silentUnlock(ctx) {
+      const buf = ctx.createBuffer(1, 1, ctx.sampleRate);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    }
+
     function ensureAudio() {
       const AC = audioCtxOk();
       if (!AC) return null;
@@ -10988,6 +11019,7 @@ function makeDesertRng(seed) {
         if (state.audio.ctx.state === 'suspended') state.audio.ctx.resume();
         return state.audio;
       }
+      armAudioSession();
       const ctx = new AC();
       const master = ctx.createGain();
       const music = ctx.createGain();
@@ -11037,6 +11069,7 @@ function makeDesertRng(seed) {
           .then((raw) => a.ctx.decodeAudioData(raw))
           .then((buf) => {
             a.bufs[name] = buf;
+            maybeStartMapMusic();
           })
           .catch(() => {})
           .finally(() => {
@@ -11045,10 +11078,49 @@ function makeDesertRng(seed) {
       });
     }
 
+    let audioUnlockRows = null;
+
+    function dropAudioUnlock() {
+      const a = state.audio;
+      if (!a || !audioUnlockRows || a.ctx.state !== 'running') return;
+      audioUnlockRows.forEach((row) => window.removeEventListener(row[0], row[1], row[2]));
+      audioUnlockRows = null;
+    }
+
+    function maybeStartMapMusic() {
+      const a = state.audio;
+      if (!a || a.ctx.state !== 'running') return;
+      const want = musicWanted();
+      if (!want) return;
+      if (a.current && a.current.id === want && !a.outgoing) return;
+      playMusic(want, !!(a.current && a.current.id !== want));
+    }
+
     function unlockAudio() {
       state.audioBlurred = false;
       if (state.audio) state.audio.blurred = false;
-      ensureAudio();
+      armAudioSession();
+      const a = ensureAudio();
+      if (!a) return;
+      try {
+        a.ctx.resume();
+      } catch (_) {}
+      try {
+        silentUnlock(a.ctx);
+      } catch (_) {}
+      if (a.ctx.state === 'running') {
+        dropAudioUnlock();
+        maybeStartMapMusic();
+        return;
+      }
+      const pending = a.ctx.resume();
+      if (pending && pending.then) {
+        pending.then(() => {
+          if (!state.audio || state.audio.ctx.state !== 'running') return;
+          dropAudioUnlock();
+          maybeStartMapMusic();
+        }).catch(() => {});
+      }
     }
 
     function stopSource(node, when) {
@@ -11203,7 +11275,7 @@ function makeDesertRng(seed) {
 
     function playMusic(id, fadeIn) {
       const a = ensureAudio();
-      if (!a || !id) return;
+      if (!a || !id || a.ctx.state !== 'running') return;
       if (a.current && a.current.id === id && !a.outgoing) return;
       if (a.outgoing) {
         stopMusicEntry(a.outgoing, 0);
@@ -11283,9 +11355,11 @@ function makeDesertRng(seed) {
       a.skateOn = false;
       a.music.gain.cancelScheduledValues(a.ctx.currentTime);
       a.music.gain.value = 1;
-      const forced = state.enteredCity ? 'city' : state.enteredJungle ? 'jungle' : 'desert';
-      const node = startMusicNode(forced, 1);
-      if (node) a.current = node;
+      if (a.ctx.state === 'running') {
+        const forced = state.enteredCity ? 'city' : state.enteredJungle ? 'jungle' : 'desert';
+        const node = startMusicNode(forced, 1);
+        if (node) a.current = node;
+      }
     }
 
     function audioStopAll() {
@@ -11328,9 +11402,23 @@ function makeDesertRng(seed) {
       playSfx('dog');
     }
 
-    window.addEventListener('pointerdown', unlockAudio, { passive: true });
-    window.addEventListener('touchstart', unlockAudio, { passive: true });
-    window.addEventListener('keydown', unlockAudio);
+    audioUnlockRows = [
+      ['pointerdown', unlockAudio, { passive: true }],
+      ['touchstart', unlockAudio, { passive: true }],
+      ['keydown', unlockAudio, undefined],
+      ['touchend', unlockAudio, { capture: true, passive: true }],
+      ['pointerup', unlockAudio, { capture: true, passive: true }],
+      ['click', unlockAudio, { capture: true, passive: true }],
+      ['keydown', unlockAudio, { capture: true }],
+    ];
+    audioUnlockRows.forEach((row) => window.addEventListener(row[0], row[1], row[2]));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      const live = state.audio;
+      if (!live || !live.ctx || live.ctx.state !== 'suspended') return;
+      const pending = live.ctx.resume();
+      if (pending && pending.then) pending.then(() => maybeStartMapMusic()).catch(() => {});
+    });
     window.addEventListener('blur', () => {
       if (state.audio) state.audio.blurred = true;
       const a = state.audio;
