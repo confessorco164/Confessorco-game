@@ -643,6 +643,7 @@ function makeDesertRng(seed) {
         const cactusMid = root.getAttribute('data-ccps1-cactus-mid');
         if (cactusMid) return cactusMid;
       }
+      const isImageFile = /\.(?:png|webp|jpe?g|gif)$/i.test(fileName);
       const isNavy = fileName.indexOf('navy') >= 0;
       const isCityActor = fileName.indexOf('city-dog') >= 0 || fileName.indexOf('city-rat') >= 0;
       // Only the player sheets may use the short walk/jump/mount attrs.
@@ -675,10 +676,10 @@ function makeDesertRng(seed) {
         (!isNavy && playerSheet === 'climb'
           ? root.getAttribute('data-ccps1-climb') || root.getAttribute('data-ccps1-climb-sheet')
           : null) ||
-        (fileName.indexOf('bike-dust') >= 0
+        (isImageFile && fileName.indexOf('bike-dust') >= 0
           ? root.getAttribute('data-ccps1-bike-dust')
           : null) ||
-        (fileName.indexOf('bike') >= 0 && fileName.indexOf('dust') < 0
+        (isImageFile && fileName.indexOf('bike') >= 0 && fileName.indexOf('dust') < 0
           ? root.getAttribute('data-ccps1-bike')
           : null);
       if (attr) return attr;
@@ -11049,6 +11050,27 @@ function makeDesertRng(seed) {
       return state.audio;
     }
 
+    function fetchGameAudio(url) {
+      let resolved;
+      try {
+        resolved = new URL(url, location.href);
+      } catch (_) {
+        return Promise.reject(new Error('audio url'));
+      }
+      const path = resolved.pathname || '';
+      const at = path.lastIndexOf('/assets/');
+      const name = at >= 0 ? path.slice(at + '/assets/'.length) : '';
+      if (
+        resolved.origin !== location.origin ||
+        !name ||
+        name.indexOf('/') >= 0 ||
+        !name.endsWith('.mp3')
+      ) {
+        return Promise.reject(new Error('audio url'));
+      }
+      return window.fetch(resolved.href);
+    }
+
     function preloadAudio() {
       const a = state.audio;
       if (!a) return;
@@ -11061,7 +11083,7 @@ function makeDesertRng(seed) {
         const url = themeAssetUrl(name);
         if (!url) return;
         a.pending[name] = true;
-        fetch(url)
+        fetchGameAudio(url)
           .then((res) => {
             if (!res.ok) throw new Error('missing');
             return res.arrayBuffer();
