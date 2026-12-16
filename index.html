@@ -4,153 +4,203 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="description" content="Confessor Co PS1 desert and jungle game demo. Static preview only.">
-  <title>Confessor Co Game Demo</title>
-  <style>
-    html, body { margin: 0; min-height: 100%; background: #0c0a12; color: #f5e6c8;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    /* Ensure [hidden] wins over game layout display:flex !important */
-    [hidden]{display:none!important}
-    .ccps1-game[hidden]{display:none!important;pointer-events:none!important;visibility:hidden!important}
-    /* Minimal select styles expected by the game overlay host */
-    .ccps1 { position: relative; min-height: 100dvh; }
-    .ccps1-desert {
-      position: absolute; inset: 0; z-index: 0; pointer-events: none;
-      background: var(--ccps1-desert-url) center / cover no-repeat;
-      filter: saturate(1.05) contrast(1.05);
-    }
-    .ccps1-top {
-      position: relative; z-index: 2;
-      display: flex; flex-direction: column; align-items: center; gap: 8px;
-      padding: 16px 12px 8px; text-align: center;
-    }
-    .ccps1-brand__text {
-      color: #f2d56b; letter-spacing: 0.14em; font-size: clamp(22px, 6vw, 34px);
-      text-transform: uppercase;
-    }
-    .ccps1-title {
-      margin: 0; font-size: clamp(14px, 3.8vw, 18px); letter-spacing: 0.14em;
-    }
-    .ccps1-slots {
-      position: relative; z-index: 2;
-      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
-      padding: 8px 14px 18px; max-width: 520px; margin: 0 auto;
-    }
-    .ccps1-slot {
-      appearance: none; border: 2px solid transparent; background: rgba(12,10,18,0.86);
-      color: #f5e6c8; padding: 10px 8px; cursor: pointer; font: inherit;
-    }
-    .ccps1-slot.is-on { border-color: #f2d56b; }
-    .ccps1-slot img {
-      width: min(40vw, 150px); height: auto; display: block; margin: 0 auto 8px;
-      image-rendering: pixelated;
-    }
-    .ccps1-slot span { letter-spacing: 0.1em; font-size: 12px; }
-    .ccps1-note {
-      position: relative; z-index: 2; text-align: center; color: #cbb89a;
-      font-size: 11px; padding: 0 16px 20px; line-height: 1.45;
-    }
-    .ccps1-play {
-      appearance: none; margin-top: 10px; cursor: pointer;
-      border: 2px solid #f2d56b; background: #f2d56b; color: #1a100c;
-      font: inherit; font-size: 12px; letter-spacing: 0.12em;
-      padding: 10px 18px; text-transform: uppercase;
-    }
-    .ccps1-play:active { filter: brightness(0.92); }
-    .demo-badge {
-      position: absolute; top: 10px; right: 10px; z-index: 6;
-      border: 1px solid #f2d56b; color: #f2d56b; background: rgba(12,10,18,0.9);
-      font-size: 11px; letter-spacing: 0.08em; padding: 4px 8px;
-    }
-    /* Store-matching touch controls (from theme section stylesheet) */
-    .ccps1-game__close{margin-left:auto!important;background:transparent!important;border:2px solid #c8d0a8!important;color:#c8d0a8!important;font:inherit!important;padding:0.3rem 0.4rem!important;cursor:pointer!important;border-radius:4px!important}
-    .ccps1-game__dpad-up{grid-column:2!important;grid-row:1!important;border-radius:6px 6px 0 0!important}
-    .ccps1-game__dpad-left{grid-column:1!important;grid-row:2!important;border-radius:6px 0 0 6px!important}
-    .ccps1-game__dpad-center{grid-column:2!important;grid-row:2!important;pointer-events:none!important;border-color:#1a100c!important;background:#1a100c!important;color:transparent!important;min-width:0!important;min-height:0!important}
-    .ccps1-game__dpad-right{grid-column:3!important;grid-row:2!important;border-radius:0 6px 6px 0!important}
-    .ccps1-game__dpad-down{grid-column:2!important;grid-row:3!important;border-radius:0 0 6px 6px!important}
-    .ccps1-game__actions-pad{display:flex!important;flex-direction:row!important;align-items:flex-end!important;gap:0.65rem!important;padding-bottom:0.35rem!important;margin-left:auto!important}
-    .ccps1-game__pad button{background:#1a100c!important;color:#c8d0a8!important;font-family:"Press Start 2P",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important;font-size:0.65rem!important;cursor:pointer!important;padding:0!important;image-rendering:pixelated!important}
-    .ccps1-game__dpad button{background:#1a100c!important;color:#ffd34d!important;border-color:#0a0c10!important}
-    .ccps1-game__pad button:active,.ccps1-game__pad button.is-on{background:#ffd34d!important;color:#1a100c!important}
-    .ccps1-game__a,.ccps1-game__b{border-radius:50%!important;flex-shrink:0!important}
-    .ccps1-game__pad button.ccps1-game__a,.ccps1-game__pad .ccps1-game__a,.ccps1-game__a{background:#c45c5c!important;color:#fff8e8!important}
-    .ccps1-game__pad button.ccps1-game__b,.ccps1-game__pad .ccps1-game__b,.ccps1-game__b{background:#5c7cc4!important;color:#fff8e8!important}
-  </style>
+  <title>Choose Your Character</title>
+  <link rel="stylesheet" href="assets/cc-ps1-landing.css">
 </head>
 <body>
-  <main
-    class="ccps1"
-    id="demo-root"
-    data-ccps1
-    data-ccps1-game-api=""
-    data-ccps1-game-label="PLAY DEMO"
-    data-ccps1-desert-bg="assets/cc-ps1-desert-bg.webp"
-    data-ccps1-walk-sheet="assets/cc-ps1-walk-sheet.webp"
-    data-ccps1-walk-sheet-navy="assets/cc-ps1-walk-sheet-navy.webp"
-    data-ccps1-idle="assets/cc-ps1-idle.webp"
-    data-ccps1-idle-navy="assets/cc-ps1-idle-navy.webp"
-    data-ccps1-jump-sheet="assets/cc-ps1-jump-sheet.webp"
-    data-ccps1-jump-sheet-navy="assets/cc-ps1-jump-sheet-navy.webp"
-    data-ccps1-mount="assets/cc-ps1-mount-sheet.webp"
-    data-ccps1-mount-sheet-navy="assets/cc-ps1-mount-sheet-navy.webp"
-    data-ccps1-climb="assets/cc-ps1-climb-sheet.webp"
-    data-ccps1-climb-sheet-navy="assets/cc-ps1-climb-sheet-navy.webp"
-    data-ccps1-bike="assets/cc-ps1-bike.webp"
-    data-ccps1-bike-dust="assets/cc-ps1-bike-dust.webp"
-    data-ccps1-barrel="assets/cc-ps1-barrel.webp"
-    data-ccps1-cactus="assets/cc-ps1-cactus.webp"
-    data-ccps1-scorpion="assets/cc-ps1-scorpion.webp"
-    data-ccps1-sky-ship="assets/cc-ps1-sky-ship.webp"
-    data-ccps1-ship-clouds="assets/cc-ps1-ship-clouds.webp"
-    data-ccps1-coin-c="assets/cc-ps1-coin-c.webp"
-  >
-    <div class="demo-badge" aria-hidden="true">DEMO</div>
-    <div
-      class="ccps1-desert"
-      aria-hidden="true"
-      style="--ccps1-desert-url: url('assets/cc-ps1-desert-bg.webp');"
-    ></div>
+<section
+  class="ccps1"
+  id="cc-ps1-tees"
+  data-ccps1 data-ccps1-game-api=""
+  data-ccps1-viewer-js="assets/cc-ps1-viewer.js"
+  data-ccps1-close="2026-12-10"
+  data-ccps1-early-bird="1"
+  data-ccps1-eb-left="25"
+ 
+ 
+ 
+>
+<script type="application/json" data-ccps1-art-urls>
+{"bike-jump-trick01-whip-rider-bike-sheet-alpha-lined.png": "assets/bike-jump-trick01-whip-rider-bike-sheet-alpha-lined.png", "bike-jump-trick01-whip-rider-bike-sheet-alpha.png": "assets/bike-jump-trick01-whip-rider-bike-sheet-alpha.png", "bike-jump-trick01-whip-rider-bike-sheet-white-alpha-lined.png": "assets/bike-jump-trick01-whip-rider-bike-sheet-white-alpha-lined.png", "bike-jump-trick02-whip-rider-bike-sheet-navy-alpha-lined.png": "assets/bike-jump-trick02-whip-rider-bike-sheet-navy-alpha-lined.png", "bike-jump-trick02-whip-rider-bike-sheet-white-alpha-lined.png": "assets/bike-jump-trick02-whip-rider-bike-sheet-white-alpha-lined.png", "cc-desert-boulder-row-a-seam.png": "assets/cc-desert-boulder-row-a-seam.png", "cc-desert-boulder-row-b-seam.png": "assets/cc-desert-boulder-row-b-seam.png", "cc-desert-boulder-row-small-seam.png": "assets/cc-desert-boulder-row-small-seam.png", "cc-desert-boulder-row-top-seam.png": "assets/cc-desert-boulder-row-top-seam.png", "cc-desert-safety-block-v2.png": "assets/cc-desert-safety-block-v2.png", "cc-ps1-attack-slide-flat-sheet-navy.png": "assets/cc-ps1-attack-slide-flat-sheet-navy.png", "cc-ps1-attack-slide-flat-sheet.png": "assets/cc-ps1-attack-slide-flat-sheet.png", "cc-ps1-attack-slide-ramp-sheet-navy.png": "assets/cc-ps1-attack-slide-ramp-sheet-navy.png", "cc-ps1-attack-slide-ramp-sheet.png": "assets/cc-ps1-attack-slide-ramp-sheet.png", "cc-ps1-attack-slide-standup-sheet-navy.png": "assets/cc-ps1-attack-slide-standup-sheet-navy.png", "cc-ps1-attack-slide-standup-sheet.png": "assets/cc-ps1-attack-slide-standup-sheet.png", "cc-ps1-barrel-v2.png": "assets/cc-ps1-barrel-v2.png", "cc-ps1-bike-dust-sheet.png": "assets/cc-ps1-bike-dust-sheet.png", "cc-ps1-bike-dust.webp": "assets/cc-ps1-bike-dust.webp", "cc-ps1-bike-hop-sheet-lined.png": "assets/cc-ps1-bike-hop-sheet-lined.png", "cc-ps1-bike-hop-sheet-navy-lined.png": "assets/cc-ps1-bike-hop-sheet-navy-lined.png", "cc-ps1-bike-hop-sheet-navy.png": "assets/cc-ps1-bike-hop-sheet-navy.png", "cc-ps1-bike-hop-sheet.png": "assets/cc-ps1-bike-hop-sheet.png", "cc-ps1-bike-lined.png": "assets/cc-ps1-bike-lined.png", "cc-ps1-bike-lined.webp": "assets/cc-ps1-bike-lined.webp", "cc-ps1-bike-trick01-whip-sheet-navy.png": "assets/cc-ps1-bike-trick01-whip-sheet-navy.png", "cc-ps1-bike-trick01-whip-sheet.png": "assets/cc-ps1-bike-trick01-whip-sheet.png", "cc-ps1-bike.png": "assets/cc-ps1-bike.png", "cc-ps1-bike.webp": "assets/cc-ps1-bike.webp", "cc-ps1-cactus-mid.png": "assets/cc-ps1-cactus-mid.png", "cc-ps1-cactus-scenery.webp": "assets/cc-ps1-cactus-scenery.webp", "cc-ps1-cactus.webp": "assets/cc-ps1-cactus.webp", "cc-ps1-cheetah-walk.webp": "assets/cc-ps1-cheetah-walk.webp", "cc-ps1-chocolate.png": "assets/cc-ps1-chocolate.png", "cc-ps1-city-crates.png": "assets/cc-ps1-city-crates.png", "cc-ps1-city-dog-walk.png": "assets/cc-ps1-city-dog-walk.png", "cc-ps1-city-dumpster.png": "assets/cc-ps1-city-dumpster.png", "cc-ps1-city-peek.webp": "assets/cc-ps1-city-peek.webp", "cc-ps1-city-rat-walk.png": "assets/cc-ps1-city-rat-walk.png", "cc-ps1-city-skate-ramp.png": "assets/cc-ps1-city-skate-ramp.png", "cc-ps1-city-skateboard-ride.png": "assets/cc-ps1-city-skateboard-ride.png", "cc-ps1-city-skateboard-spin.png": "assets/cc-ps1-city-skateboard-spin.png", "cc-ps1-city-street-1-ext160.png": "assets/cc-ps1-city-street-1-ext160.png", "cc-ps1-city-street-2-ext160.png": "assets/cc-ps1-city-street-2-ext160.png", "cc-ps1-city-street-3-ext160-v3.png": "assets/cc-ps1-city-street-3-ext160-v3.png", "cc-ps1-city-transition-sewer-v6.png": "assets/cc-ps1-city-transition-sewer-v6.png", "cc-ps1-city-under-1-sewer-v2.png": "assets/cc-ps1-city-under-1-sewer-v2.png", "cc-ps1-city-under-2.png": "assets/cc-ps1-city-under-2.png", "cc-ps1-city-under-3-sewer-v2.png": "assets/cc-ps1-city-under-3-sewer-v2.png", "cc-ps1-city-van.png": "assets/cc-ps1-city-van.png", "cc-ps1-climb-sheet-navy.webp": "assets/cc-ps1-climb-sheet-navy.webp", "cc-ps1-climb-sheet.webp": "assets/cc-ps1-climb-sheet.webp", "cc-ps1-coin-c.png": "assets/cc-ps1-coin-c.png", "cc-ps1-coin-c.webp": "assets/cc-ps1-coin-c.webp", "cc-ps1-coin-pickup-v1.mp3": "assets/cc-ps1-coin-pickup-v1.mp3", "cc-ps1-desert-dunes.webp": "assets/cc-ps1-desert-dunes.webp", "cc-ps1-desert-exit3-backwall-seg.png": "assets/cc-ps1-desert-exit3-backwall-seg.png", "cc-ps1-desert-exit3-mouth-cap.png": "assets/cc-ps1-desert-exit3-mouth-cap.png", "cc-ps1-desert-exit3-mouth-jamb.png": "assets/cc-ps1-desert-exit3-mouth-jamb.png", "cc-ps1-desert-exit3-roof-seg-entry.png": "assets/cc-ps1-desert-exit3-roof-seg-entry.png", "cc-ps1-desert-exit3-roof-seg.png": "assets/cc-ps1-desert-exit3-roof-seg.png", "cc-ps1-desert-exit3-underfill-tile.png": "assets/cc-ps1-desert-exit3-underfill-tile.png", "cc-ps1-desert-ext-entrance-door-glow-sheet.png": "assets/cc-ps1-desert-ext-entrance-door-glow-sheet.png", "cc-ps1-desert-ext-entrance-spill-sheet.png": "assets/cc-ps1-desert-ext-entrance-spill-sheet.png", "cc-ps1-desert-ext-entrance.png": "assets/cc-ps1-desert-ext-entrance.png", "cc-ps1-desert-ext-intro-stack-cap-left.png": "assets/cc-ps1-desert-ext-intro-stack-cap-left.png", "cc-ps1-desert-ext-intro-stack-cap-right.png": "assets/cc-ps1-desert-ext-intro-stack-cap-right.png", "cc-ps1-desert-ext-intro-stack-fill.png": "assets/cc-ps1-desert-ext-intro-stack-fill.png", "cc-ps1-desert-ext-intro-stack-top.png": "assets/cc-ps1-desert-ext-intro-stack-top.png", "cc-ps1-desert-ext-ramp-body-segment.png": "assets/cc-ps1-desert-ext-ramp-body-segment.png", "cc-ps1-desert-ext-scorpion-placeholder.png": "assets/cc-ps1-desert-ext-scorpion-placeholder.png", "cc-ps1-desert-ext-slide-ramp-segment.png": "assets/cc-ps1-desert-ext-slide-ramp-segment.png", "cc-ps1-desert-ext-step-cap-left.png": "assets/cc-ps1-desert-ext-step-cap-left.png", "cc-ps1-desert-ext-step-cap-right.png": "assets/cc-ps1-desert-ext-step-cap-right.png", "cc-ps1-desert-ext-step-fill-tile.png": "assets/cc-ps1-desert-ext-step-fill-tile.png", "cc-ps1-desert-ext-step-tile.png": "assets/cc-ps1-desert-ext-step-tile.png", "cc-ps1-desert-ground.webp": "assets/cc-ps1-desert-ground.webp", "cc-ps1-desert-int-block-plus39.png": "assets/cc-ps1-desert-int-block-plus39.png", "cc-ps1-desert-int-block-plus63.png": "assets/cc-ps1-desert-int-block-plus63.png", "cc-ps1-desert-int-block-plus87.png": "assets/cc-ps1-desert-int-block-plus87.png", "cc-ps1-desert-int-brazier-light-sheet.png": "assets/cc-ps1-desert-int-brazier-light-sheet.png", "cc-ps1-desert-int-brazier-stand.png": "assets/cc-ps1-desert-int-brazier-stand.png", "cc-ps1-desert-int-ceiling-strip.png": "assets/cc-ps1-desert-int-ceiling-strip.png", "cc-ps1-desert-int-dais-cap-left.png": "assets/cc-ps1-desert-int-dais-cap-left.png", "cc-ps1-desert-int-dais-cap-right.png": "assets/cc-ps1-desert-int-dais-cap-right.png", "cc-ps1-desert-int-dais-tile.png": "assets/cc-ps1-desert-int-dais-tile.png", "cc-ps1-desert-int-door-in.png": "assets/cc-ps1-desert-int-door-in.png", "cc-ps1-desert-int-endwall-closed.png": "assets/cc-ps1-desert-int-endwall-closed.png", "cc-ps1-desert-int-endwall-lift-sheet.png": "assets/cc-ps1-desert-int-endwall-lift-sheet.png", "cc-ps1-desert-int-endwall-upper.png": "assets/cc-ps1-desert-int-endwall-upper.png", "cc-ps1-desert-int-flame-big-sheet.png": "assets/cc-ps1-desert-int-flame-big-sheet.png", "cc-ps1-desert-int-flame-small-sheet.png": "assets/cc-ps1-desert-int-flame-small-sheet.png", "cc-ps1-desert-int-floor-strip.png": "assets/cc-ps1-desert-int-floor-strip.png", "cc-ps1-desert-int-gold-button-burst-xl-sheet.png": "assets/cc-ps1-desert-int-gold-button-burst-xl-sheet.png", "cc-ps1-desert-int-gold-button-glow-loop-v3.png": "assets/cc-ps1-desert-int-gold-button-glow-loop-v3.png", "cc-ps1-desert-int-gold-button-glow-loop.png": "assets/cc-ps1-desert-int-gold-button-glow-loop.png", "cc-ps1-desert-int-gold-button-idle-pressed-sheet.png": "assets/cc-ps1-desert-int-gold-button-idle-pressed-sheet.png", "cc-ps1-desert-int-gold-button-idle-up-sheet.png": "assets/cc-ps1-desert-int-gold-button-idle-up-sheet.png", "cc-ps1-desert-int-gold-button-pressed-v3.png": "assets/cc-ps1-desert-int-gold-button-pressed-v3.png", "cc-ps1-desert-int-gold-button-pressed.png": "assets/cc-ps1-desert-int-gold-button-pressed.png", "cc-ps1-desert-int-gold-button-shine-sheet-v3.png": "assets/cc-ps1-desert-int-gold-button-shine-sheet-v3.png", "cc-ps1-desert-int-gold-button-shine-sheet.png": "assets/cc-ps1-desert-int-gold-button-shine-sheet.png", "cc-ps1-desert-int-gold-button-up-v3.png": "assets/cc-ps1-desert-int-gold-button-up-v3.png", "cc-ps1-desert-int-gold-button-up.png": "assets/cc-ps1-desert-int-gold-button-up.png", "cc-ps1-desert-int-gold-glow-sheet.png": "assets/cc-ps1-desert-int-gold-glow-sheet.png", "cc-ps1-desert-int-missing-block.png": "assets/cc-ps1-desert-int-missing-block.png", "cc-ps1-desert-int-pillar.png": "assets/cc-ps1-desert-int-pillar.png", "cc-ps1-desert-int-sand-drift-l.png": "assets/cc-ps1-desert-int-sand-drift-l.png", "cc-ps1-desert-int-sand-drift-m.png": "assets/cc-ps1-desert-int-sand-drift-m.png", "cc-ps1-desert-int-sand-drift-s.png": "assets/cc-ps1-desert-int-sand-drift-s.png", "cc-ps1-desert-int-sarcophagus.png": "assets/cc-ps1-desert-int-sarcophagus.png", "cc-ps1-desert-int-snake-placeholder.png": "assets/cc-ps1-desert-int-snake-placeholder.png", "cc-ps1-desert-int-spike-pit.png": "assets/cc-ps1-desert-int-spike-pit.png", "cc-ps1-desert-int-step-down.png": "assets/cc-ps1-desert-int-step-down.png", "cc-ps1-desert-int-step-up.png": "assets/cc-ps1-desert-int-step-up.png", "cc-ps1-desert-int-temple-end-cap.png": "assets/cc-ps1-desert-int-temple-end-cap.png", "cc-ps1-desert-int-torch-light-sheet.png": "assets/cc-ps1-desert-int-torch-light-sheet.png", "cc-ps1-desert-int-torch-sconce.png": "assets/cc-ps1-desert-int-torch-sconce.png", "cc-ps1-desert-int-treasure-a.png": "assets/cc-ps1-desert-int-treasure-a.png", "cc-ps1-desert-int-treasure-b.png": "assets/cc-ps1-desert-int-treasure-b.png", "cc-ps1-desert-int-treasure-c.png": "assets/cc-ps1-desert-int-treasure-c.png", "cc-ps1-desert-int-wall-tile-a.png": "assets/cc-ps1-desert-int-wall-tile-a.png", "cc-ps1-desert-int-wall-tile-b.png": "assets/cc-ps1-desert-int-wall-tile-b.png", "cc-ps1-desert-int-wall-tile-c.png": "assets/cc-ps1-desert-int-wall-tile-c.png", "cc-ps1-desert-oasis-band-far.png": "assets/cc-ps1-desert-oasis-band-far.png", "cc-ps1-desert-oasis-band-mid1.png": "assets/cc-ps1-desert-oasis-band-mid1.png", "cc-ps1-desert-oasis-band-mid2.png": "assets/cc-ps1-desert-oasis-band-mid2.png", "cc-ps1-desert-oasis-item-block-active.png": "assets/cc-ps1-desert-oasis-item-block-active.png", "cc-ps1-desert-oasis-item-block-used.png": "assets/cc-ps1-desert-oasis-item-block-used.png", "cc-ps1-desert-oasis-palm-0.png": "assets/cc-ps1-desert-oasis-palm-0.png", "cc-ps1-desert-oasis-palm-1.png": "assets/cc-ps1-desert-oasis-palm-1.png", "cc-ps1-desert-oasis-palm-2.png": "assets/cc-ps1-desert-oasis-palm-2.png", "cc-ps1-desert-oasis-palm-3.png": "assets/cc-ps1-desert-oasis-palm-3.png", "cc-ps1-desert-oasis-palm-4.png": "assets/cc-ps1-desert-oasis-palm-4.png", "cc-ps1-desert-oasis-palm-5.png": "assets/cc-ps1-desert-oasis-palm-5.png", "cc-ps1-desert-oasis-plant-grass0.png": "assets/cc-ps1-desert-oasis-plant-grass0.png", "cc-ps1-desert-oasis-plant-grass1.png": "assets/cc-ps1-desert-oasis-plant-grass1.png", "cc-ps1-desert-oasis-plant-grass2.png": "assets/cc-ps1-desert-oasis-plant-grass2.png", "cc-ps1-desert-oasis-plant-reed0.png": "assets/cc-ps1-desert-oasis-plant-reed0.png", "cc-ps1-desert-oasis-plant-reed1.png": "assets/cc-ps1-desert-oasis-plant-reed1.png", "cc-ps1-desert-oasis-plant-rock0.png": "assets/cc-ps1-desert-oasis-plant-rock0.png", "cc-ps1-desert-oasis-plant-shrub0.png": "assets/cc-ps1-desert-oasis-plant-shrub0.png", "cc-ps1-desert-oasis-plant-shrub1.png": "assets/cc-ps1-desert-oasis-plant-shrub1.png", "cc-ps1-desert-oasis-prop-barrier.png": "assets/cc-ps1-desert-oasis-prop-barrier.png", "cc-ps1-desert-oasis-prop-fence.png": "assets/cc-ps1-desert-oasis-prop-fence.png", "cc-ps1-desert-oasis-prop-flag.png": "assets/cc-ps1-desert-oasis-prop-flag.png", "cc-ps1-desert-oasis-prop-hay1.png": "assets/cc-ps1-desert-oasis-prop-hay1.png", "cc-ps1-desert-oasis-prop-hay2.png": "assets/cc-ps1-desert-oasis-prop-hay2.png", "cc-ps1-desert-oasis-prop-tyre1.png": "assets/cc-ps1-desert-oasis-prop-tyre1.png", "cc-ps1-desert-oasis-prop-tyres3.png": "assets/cc-ps1-desert-oasis-prop-tyres3.png", "cc-ps1-desert-oasis-waterfall-cliff.png": "assets/cc-ps1-desert-oasis-waterfall-cliff.png", "cc-ps1-desert-pyramids.webp": "assets/cc-ps1-desert-pyramids.webp", "cc-ps1-desert-sky.webp": "assets/cc-ps1-desert-sky.webp", "cc-ps1-dive-sheet-navy.png": "assets/cc-ps1-dive-sheet-navy.png", "cc-ps1-dive-sheet.png": "assets/cc-ps1-dive-sheet.png", "cc-ps1-frog-jump.webp": "assets/cc-ps1-frog-jump.webp", "cc-ps1-grind-navy.png": "assets/cc-ps1-grind-navy.png", "cc-ps1-grind-rail.png": "assets/cc-ps1-grind-rail.png", "cc-ps1-grind-white.png": "assets/cc-ps1-grind-white.png", "cc-ps1-idle-navy.webp": "assets/cc-ps1-idle-navy.webp", "cc-ps1-idle.webp": "assets/cc-ps1-idle.webp", "cc-ps1-jump-sheet-navy.webp": "assets/cc-ps1-jump-sheet-navy.webp", "cc-ps1-jump-sheet.webp": "assets/cc-ps1-jump-sheet.webp", "cc-ps1-jungle-anglerfish-glow.png": "assets/cc-ps1-jungle-anglerfish-glow.png", "cc-ps1-jungle-anglerfish-light.png": "assets/cc-ps1-jungle-anglerfish-light.png", "cc-ps1-jungle-anglerfish-sheet-left.png": "assets/cc-ps1-jungle-anglerfish-sheet-left.png", "cc-ps1-jungle-anglerfish-sheet.png": "assets/cc-ps1-jungle-anglerfish-sheet.png", "cc-ps1-jungle-bg-tall.png": "assets/cc-ps1-jungle-bg-tall.png", "cc-ps1-jungle-bg-tall.webp": "assets/cc-ps1-jungle-bg-tall.webp", "cc-ps1-jungle-cliff-cap-left.png": "assets/cc-ps1-jungle-cliff-cap-left.png", "cc-ps1-jungle-cliff-cap-right.png": "assets/cc-ps1-jungle-cliff-cap-right.png", "cc-ps1-jungle-cliff-edge-left.png": "assets/cc-ps1-jungle-cliff-edge-left.png", "cc-ps1-jungle-cliff-edge-right.png": "assets/cc-ps1-jungle-cliff-edge-right.png", "cc-ps1-jungle-cliff-hardline-edge.png": "assets/cc-ps1-jungle-cliff-hardline-edge.png", "cc-ps1-jungle-cliff-ledge-top.png": "assets/cc-ps1-jungle-cliff-ledge-top.png", "cc-ps1-jungle-cliff-stack.png": "assets/cc-ps1-jungle-cliff-stack.png", "cc-ps1-jungle-cliff.png": "assets/cc-ps1-jungle-cliff.png", "cc-ps1-jungle-cliff.webp": "assets/cc-ps1-jungle-cliff.webp", "cc-ps1-jungle-coral-brain.png": "assets/cc-ps1-jungle-coral-brain.png", "cc-ps1-jungle-coral-brain.webp": "assets/cc-ps1-jungle-coral-brain.webp", "cc-ps1-jungle-coral-branch-b.png": "assets/cc-ps1-jungle-coral-branch-b.png", "cc-ps1-jungle-coral-branch.png": "assets/cc-ps1-jungle-coral-branch.png", "cc-ps1-jungle-coral-branch.webp": "assets/cc-ps1-jungle-coral-branch.webp", "cc-ps1-jungle-coral-fan.png": "assets/cc-ps1-jungle-coral-fan.png", "cc-ps1-jungle-coral-fan.webp": "assets/cc-ps1-jungle-coral-fan.webp", "cc-ps1-jungle-coral-tube.png": "assets/cc-ps1-jungle-coral-tube.png", "cc-ps1-jungle-coral-tube.webp": "assets/cc-ps1-jungle-coral-tube.webp", "cc-ps1-jungle-ground.webp": "assets/cc-ps1-jungle-ground.webp", "cc-ps1-jungle-ledge-rock.png": "assets/cc-ps1-jungle-ledge-rock.png", "cc-ps1-jungle-log-a.png": "assets/cc-ps1-jungle-log-a.png", "cc-ps1-jungle-log-a.webp": "assets/cc-ps1-jungle-log-a.webp", "cc-ps1-jungle-log-b.png": "assets/cc-ps1-jungle-log-b.png", "cc-ps1-jungle-log-b.webp": "assets/cc-ps1-jungle-log-b.webp", "cc-ps1-jungle-log-c.png": "assets/cc-ps1-jungle-log-c.png", "cc-ps1-jungle-log-c.webp": "assets/cc-ps1-jungle-log-c.webp", "cc-ps1-jungle-piranha-sheet-left.png": "assets/cc-ps1-jungle-piranha-sheet-left.png", "cc-ps1-jungle-piranha-sheet.png": "assets/cc-ps1-jungle-piranha-sheet.png", "cc-ps1-jungle-seabed-ground.png": "assets/cc-ps1-jungle-seabed-ground.png", "cc-ps1-jungle-seabed-rocks-back.png": "assets/cc-ps1-jungle-seabed-rocks-back.png", "cc-ps1-jungle-seaweed-a-01.png": "assets/cc-ps1-jungle-seaweed-a-01.png", "cc-ps1-jungle-seaweed-a-01.webp": "assets/cc-ps1-jungle-seaweed-a-01.webp", "cc-ps1-jungle-seaweed-a-02.png": "assets/cc-ps1-jungle-seaweed-a-02.png", "cc-ps1-jungle-seaweed-a-02.webp": "assets/cc-ps1-jungle-seaweed-a-02.webp", "cc-ps1-jungle-seaweed-a-03.png": "assets/cc-ps1-jungle-seaweed-a-03.png", "cc-ps1-jungle-seaweed-a-03.webp": "assets/cc-ps1-jungle-seaweed-a-03.webp", "cc-ps1-jungle-seaweed-a-04.png": "assets/cc-ps1-jungle-seaweed-a-04.png", "cc-ps1-jungle-seaweed-a-04.webp": "assets/cc-ps1-jungle-seaweed-a-04.webp", "cc-ps1-jungle-seaweed-a-05.png": "assets/cc-ps1-jungle-seaweed-a-05.png", "cc-ps1-jungle-seaweed-a-05.webp": "assets/cc-ps1-jungle-seaweed-a-05.webp", "cc-ps1-jungle-seaweed-a-06.png": "assets/cc-ps1-jungle-seaweed-a-06.png", "cc-ps1-jungle-seaweed-a-06.webp": "assets/cc-ps1-jungle-seaweed-a-06.webp", "cc-ps1-jungle-seaweed-a-07.png": "assets/cc-ps1-jungle-seaweed-a-07.png", "cc-ps1-jungle-seaweed-a-07.webp": "assets/cc-ps1-jungle-seaweed-a-07.webp", "cc-ps1-jungle-seaweed-a-08.png": "assets/cc-ps1-jungle-seaweed-a-08.png", "cc-ps1-jungle-seaweed-a-08.webp": "assets/cc-ps1-jungle-seaweed-a-08.webp", "cc-ps1-jungle-seaweed-b-01.png": "assets/cc-ps1-jungle-seaweed-b-01.png", "cc-ps1-jungle-seaweed-b-01.webp": "assets/cc-ps1-jungle-seaweed-b-01.webp", "cc-ps1-jungle-seaweed-b-02.png": "assets/cc-ps1-jungle-seaweed-b-02.png", "cc-ps1-jungle-seaweed-b-02.webp": "assets/cc-ps1-jungle-seaweed-b-02.webp", "cc-ps1-jungle-seaweed-b-03.png": "assets/cc-ps1-jungle-seaweed-b-03.png", "cc-ps1-jungle-seaweed-b-03.webp": "assets/cc-ps1-jungle-seaweed-b-03.webp", "cc-ps1-jungle-seaweed-b-04.png": "assets/cc-ps1-jungle-seaweed-b-04.png", "cc-ps1-jungle-seaweed-b-04.webp": "assets/cc-ps1-jungle-seaweed-b-04.webp", "cc-ps1-jungle-seaweed-b-05.png": "assets/cc-ps1-jungle-seaweed-b-05.png", "cc-ps1-jungle-seaweed-b-05.webp": "assets/cc-ps1-jungle-seaweed-b-05.webp", "cc-ps1-jungle-seaweed-b-06.png": "assets/cc-ps1-jungle-seaweed-b-06.png", "cc-ps1-jungle-seaweed-b-06.webp": "assets/cc-ps1-jungle-seaweed-b-06.webp", "cc-ps1-jungle-seaweed-b-07.png": "assets/cc-ps1-jungle-seaweed-b-07.png", "cc-ps1-jungle-seaweed-b-07.webp": "assets/cc-ps1-jungle-seaweed-b-07.webp", "cc-ps1-jungle-seaweed-b-08.png": "assets/cc-ps1-jungle-seaweed-b-08.png", "cc-ps1-jungle-seaweed-b-08.webp": "assets/cc-ps1-jungle-seaweed-b-08.webp", "cc-ps1-jungle-seaweed-c-01.png": "assets/cc-ps1-jungle-seaweed-c-01.png", "cc-ps1-jungle-seaweed-c-01.webp": "assets/cc-ps1-jungle-seaweed-c-01.webp", "cc-ps1-jungle-seaweed-c-02.png": "assets/cc-ps1-jungle-seaweed-c-02.png", "cc-ps1-jungle-seaweed-c-02.webp": "assets/cc-ps1-jungle-seaweed-c-02.webp", "cc-ps1-jungle-seaweed-c-03.png": "assets/cc-ps1-jungle-seaweed-c-03.png", "cc-ps1-jungle-seaweed-c-03.webp": "assets/cc-ps1-jungle-seaweed-c-03.webp", "cc-ps1-jungle-seaweed-c-04.png": "assets/cc-ps1-jungle-seaweed-c-04.png", "cc-ps1-jungle-seaweed-c-04.webp": "assets/cc-ps1-jungle-seaweed-c-04.webp", "cc-ps1-jungle-seaweed-c-05.png": "assets/cc-ps1-jungle-seaweed-c-05.png", "cc-ps1-jungle-seaweed-c-05.webp": "assets/cc-ps1-jungle-seaweed-c-05.webp", "cc-ps1-jungle-seaweed-c-06.png": "assets/cc-ps1-jungle-seaweed-c-06.png", "cc-ps1-jungle-seaweed-c-06.webp": "assets/cc-ps1-jungle-seaweed-c-06.webp", "cc-ps1-jungle-seaweed-c-07.png": "assets/cc-ps1-jungle-seaweed-c-07.png", "cc-ps1-jungle-seaweed-c-07.webp": "assets/cc-ps1-jungle-seaweed-c-07.webp", "cc-ps1-jungle-seaweed-c-08.png": "assets/cc-ps1-jungle-seaweed-c-08.png", "cc-ps1-jungle-seaweed-c-08.webp": "assets/cc-ps1-jungle-seaweed-c-08.webp", "cc-ps1-jungle-seaweed-d-01.png": "assets/cc-ps1-jungle-seaweed-d-01.png", "cc-ps1-jungle-seaweed-d-01.webp": "assets/cc-ps1-jungle-seaweed-d-01.webp", "cc-ps1-jungle-seaweed-d-02.png": "assets/cc-ps1-jungle-seaweed-d-02.png", "cc-ps1-jungle-seaweed-d-02.webp": "assets/cc-ps1-jungle-seaweed-d-02.webp", "cc-ps1-jungle-seaweed-d-03.png": "assets/cc-ps1-jungle-seaweed-d-03.png", "cc-ps1-jungle-seaweed-d-03.webp": "assets/cc-ps1-jungle-seaweed-d-03.webp", "cc-ps1-jungle-seaweed-d-04.png": "assets/cc-ps1-jungle-seaweed-d-04.png", "cc-ps1-jungle-seaweed-d-04.webp": "assets/cc-ps1-jungle-seaweed-d-04.webp", "cc-ps1-jungle-seaweed-d-05.png": "assets/cc-ps1-jungle-seaweed-d-05.png", "cc-ps1-jungle-seaweed-d-05.webp": "assets/cc-ps1-jungle-seaweed-d-05.webp", "cc-ps1-jungle-seaweed-d-06.png": "assets/cc-ps1-jungle-seaweed-d-06.png", "cc-ps1-jungle-seaweed-d-06.webp": "assets/cc-ps1-jungle-seaweed-d-06.webp", "cc-ps1-jungle-seaweed-d-07.png": "assets/cc-ps1-jungle-seaweed-d-07.png", "cc-ps1-jungle-seaweed-d-07.webp": "assets/cc-ps1-jungle-seaweed-d-07.webp", "cc-ps1-jungle-seaweed-d-08.png": "assets/cc-ps1-jungle-seaweed-d-08.png", "cc-ps1-jungle-seaweed-d-08.webp": "assets/cc-ps1-jungle-seaweed-d-08.webp", "cc-ps1-jungle-seaweed-e-01.png": "assets/cc-ps1-jungle-seaweed-e-01.png", "cc-ps1-jungle-seaweed-e-01.webp": "assets/cc-ps1-jungle-seaweed-e-01.webp", "cc-ps1-jungle-seaweed-e-02.png": "assets/cc-ps1-jungle-seaweed-e-02.png", "cc-ps1-jungle-seaweed-e-02.webp": "assets/cc-ps1-jungle-seaweed-e-02.webp", "cc-ps1-jungle-seaweed-e-03.png": "assets/cc-ps1-jungle-seaweed-e-03.png", "cc-ps1-jungle-seaweed-e-03.webp": "assets/cc-ps1-jungle-seaweed-e-03.webp", "cc-ps1-jungle-seaweed-e-04.png": "assets/cc-ps1-jungle-seaweed-e-04.png", "cc-ps1-jungle-seaweed-e-04.webp": "assets/cc-ps1-jungle-seaweed-e-04.webp", "cc-ps1-jungle-seaweed-e-05.png": "assets/cc-ps1-jungle-seaweed-e-05.png", "cc-ps1-jungle-seaweed-e-05.webp": "assets/cc-ps1-jungle-seaweed-e-05.webp", "cc-ps1-jungle-seaweed-e-06.png": "assets/cc-ps1-jungle-seaweed-e-06.png", "cc-ps1-jungle-seaweed-e-06.webp": "assets/cc-ps1-jungle-seaweed-e-06.webp", "cc-ps1-jungle-seaweed-e-07.png": "assets/cc-ps1-jungle-seaweed-e-07.png", "cc-ps1-jungle-seaweed-e-07.webp": "assets/cc-ps1-jungle-seaweed-e-07.webp", "cc-ps1-jungle-seaweed-e-08.png": "assets/cc-ps1-jungle-seaweed-e-08.png", "cc-ps1-jungle-seaweed-e-08.webp": "assets/cc-ps1-jungle-seaweed-e-08.webp", "cc-ps1-jungle-skeleton-lying-a.png": "assets/cc-ps1-jungle-skeleton-lying-a.png", "cc-ps1-jungle-skeleton-lying-b.png": "assets/cc-ps1-jungle-skeleton-lying-b.png", "cc-ps1-jungle-skeleton-sitting.png": "assets/cc-ps1-jungle-skeleton-sitting.png", "cc-ps1-jungle-spring.webp": "assets/cc-ps1-jungle-spring.webp", "cc-ps1-jungle-vine.webp": "assets/cc-ps1-jungle-vine.webp", "cc-ps1-jungle-water-bubble-large.png": "assets/cc-ps1-jungle-water-bubble-large.png", "cc-ps1-jungle-water-bubble-large.webp": "assets/cc-ps1-jungle-water-bubble-large.webp", "cc-ps1-jungle-water-bubble-medium.png": "assets/cc-ps1-jungle-water-bubble-medium.png", "cc-ps1-jungle-water-bubble-medium.webp": "assets/cc-ps1-jungle-water-bubble-medium.webp", "cc-ps1-jungle-water-bubble-small.png": "assets/cc-ps1-jungle-water-bubble-small.png", "cc-ps1-jungle-water-bubble-small.webp": "assets/cc-ps1-jungle-water-bubble-small.webp", "cc-ps1-jungle-water-fill-bottom.webp": "assets/cc-ps1-jungle-water-fill-bottom.webp", "cc-ps1-jungle-water-fill.webp": "assets/cc-ps1-jungle-water-fill.webp", "cc-ps1-jungle-water-shafts-01.webp": "assets/cc-ps1-jungle-water-shafts-01.webp", "cc-ps1-jungle-water-shafts-02.webp": "assets/cc-ps1-jungle-water-shafts-02.webp", "cc-ps1-jungle-water-shafts-03.webp": "assets/cc-ps1-jungle-water-shafts-03.webp", "cc-ps1-jungle-water-surface-01.webp": "assets/cc-ps1-jungle-water-surface-01.webp", "cc-ps1-jungle-water-surface-02.webp": "assets/cc-ps1-jungle-water-surface-02.webp", "cc-ps1-jungle-water-surface-03.webp": "assets/cc-ps1-jungle-water-surface-03.webp", "cc-ps1-jungle-water-surface-04.webp": "assets/cc-ps1-jungle-water-surface-04.webp", "cc-ps1-jungle-water-surface-05.webp": "assets/cc-ps1-jungle-water-surface-05.webp", "cc-ps1-jungle-water-surface-06.webp": "assets/cc-ps1-jungle-water-surface-06.webp", "cc-ps1-jungle-wreck-back.png": "assets/cc-ps1-jungle-wreck-back.png", "cc-ps1-jungle-wreck-flag-01.png": "assets/cc-ps1-jungle-wreck-flag-01.png", "cc-ps1-jungle-wreck-flag-01.webp": "assets/cc-ps1-jungle-wreck-flag-01.webp", "cc-ps1-jungle-wreck-flag-02.png": "assets/cc-ps1-jungle-wreck-flag-02.png", "cc-ps1-jungle-wreck-flag-02.webp": "assets/cc-ps1-jungle-wreck-flag-02.webp", "cc-ps1-jungle-wreck-flag-03.png": "assets/cc-ps1-jungle-wreck-flag-03.png", "cc-ps1-jungle-wreck-flag-03.webp": "assets/cc-ps1-jungle-wreck-flag-03.webp", "cc-ps1-jungle-wreck-flag-04.png": "assets/cc-ps1-jungle-wreck-flag-04.png", "cc-ps1-jungle-wreck-flag-04.webp": "assets/cc-ps1-jungle-wreck-flag-04.webp", "cc-ps1-jungle-wreck-flag-05.png": "assets/cc-ps1-jungle-wreck-flag-05.png", "cc-ps1-jungle-wreck-flag-05.webp": "assets/cc-ps1-jungle-wreck-flag-05.webp", "cc-ps1-jungle-wreck-flag-06.png": "assets/cc-ps1-jungle-wreck-flag-06.png", "cc-ps1-jungle-wreck-flag-06.webp": "assets/cc-ps1-jungle-wreck-flag-06.webp", "cc-ps1-jungle-wreck-flag-07.png": "assets/cc-ps1-jungle-wreck-flag-07.png", "cc-ps1-jungle-wreck-flag-07.webp": "assets/cc-ps1-jungle-wreck-flag-07.webp", "cc-ps1-jungle-wreck-flag-08.png": "assets/cc-ps1-jungle-wreck-flag-08.png", "cc-ps1-jungle-wreck-flag-08.webp": "assets/cc-ps1-jungle-wreck-flag-08.webp", "cc-ps1-jungle-wreck-front.png": "assets/cc-ps1-jungle-wreck-front.png", "cc-ps1-jungle-wreck-sail-fore-01.png": "assets/cc-ps1-jungle-wreck-sail-fore-01.png", "cc-ps1-jungle-wreck-sail-fore-01.webp": "assets/cc-ps1-jungle-wreck-sail-fore-01.webp", "cc-ps1-jungle-wreck-sail-fore-02.png": "assets/cc-ps1-jungle-wreck-sail-fore-02.png", "cc-ps1-jungle-wreck-sail-fore-02.webp": "assets/cc-ps1-jungle-wreck-sail-fore-02.webp", "cc-ps1-jungle-wreck-sail-fore-03.png": "assets/cc-ps1-jungle-wreck-sail-fore-03.png", "cc-ps1-jungle-wreck-sail-fore-03.webp": "assets/cc-ps1-jungle-wreck-sail-fore-03.webp", "cc-ps1-jungle-wreck-sail-fore-04.png": "assets/cc-ps1-jungle-wreck-sail-fore-04.png", "cc-ps1-jungle-wreck-sail-fore-04.webp": "assets/cc-ps1-jungle-wreck-sail-fore-04.webp", "cc-ps1-jungle-wreck-sail-fore-05.png": "assets/cc-ps1-jungle-wreck-sail-fore-05.png", "cc-ps1-jungle-wreck-sail-fore-05.webp": "assets/cc-ps1-jungle-wreck-sail-fore-05.webp", "cc-ps1-jungle-wreck-sail-fore-06.png": "assets/cc-ps1-jungle-wreck-sail-fore-06.png", "cc-ps1-jungle-wreck-sail-fore-06.webp": "assets/cc-ps1-jungle-wreck-sail-fore-06.webp", "cc-ps1-jungle-wreck-sail-fore-07.png": "assets/cc-ps1-jungle-wreck-sail-fore-07.png", "cc-ps1-jungle-wreck-sail-fore-07.webp": "assets/cc-ps1-jungle-wreck-sail-fore-07.webp", "cc-ps1-jungle-wreck-sail-fore-08.png": "assets/cc-ps1-jungle-wreck-sail-fore-08.png", "cc-ps1-jungle-wreck-sail-fore-08.webp": "assets/cc-ps1-jungle-wreck-sail-fore-08.webp", "cc-ps1-jungle-wreck-sail-main-01.png": "assets/cc-ps1-jungle-wreck-sail-main-01.png", "cc-ps1-jungle-wreck-sail-main-01.webp": "assets/cc-ps1-jungle-wreck-sail-main-01.webp", "cc-ps1-jungle-wreck-sail-main-02.png": "assets/cc-ps1-jungle-wreck-sail-main-02.png", "cc-ps1-jungle-wreck-sail-main-02.webp": "assets/cc-ps1-jungle-wreck-sail-main-02.webp", "cc-ps1-jungle-wreck-sail-main-03.png": "assets/cc-ps1-jungle-wreck-sail-main-03.png", "cc-ps1-jungle-wreck-sail-main-03.webp": "assets/cc-ps1-jungle-wreck-sail-main-03.webp", "cc-ps1-jungle-wreck-sail-main-04.png": "assets/cc-ps1-jungle-wreck-sail-main-04.png", "cc-ps1-jungle-wreck-sail-main-04.webp": "assets/cc-ps1-jungle-wreck-sail-main-04.webp", "cc-ps1-jungle-wreck-sail-main-05.png": "assets/cc-ps1-jungle-wreck-sail-main-05.png", "cc-ps1-jungle-wreck-sail-main-05.webp": "assets/cc-ps1-jungle-wreck-sail-main-05.webp", "cc-ps1-jungle-wreck-sail-main-06.png": "assets/cc-ps1-jungle-wreck-sail-main-06.png", "cc-ps1-jungle-wreck-sail-main-06.webp": "assets/cc-ps1-jungle-wreck-sail-main-06.webp", "cc-ps1-jungle-wreck-sail-main-07.png": "assets/cc-ps1-jungle-wreck-sail-main-07.png", "cc-ps1-jungle-wreck-sail-main-07.webp": "assets/cc-ps1-jungle-wreck-sail-main-07.webp", "cc-ps1-jungle-wreck-sail-main-08.png": "assets/cc-ps1-jungle-wreck-sail-main-08.png", "cc-ps1-jungle-wreck-sail-main-08.webp": "assets/cc-ps1-jungle-wreck-sail-main-08.webp", "cc-ps1-ledge-pullup-sheet-navy.png": "assets/cc-ps1-ledge-pullup-sheet-navy.png", "cc-ps1-ledge-pullup-sheet.png": "assets/cc-ps1-ledge-pullup-sheet.png", "cc-ps1-mount-sheet-lined.png": "assets/cc-ps1-mount-sheet-lined.png", "cc-ps1-mount-sheet-navy-lined.png": "assets/cc-ps1-mount-sheet-navy-lined.png", "cc-ps1-mount-sheet-navy-redbike-lined.png": "assets/cc-ps1-mount-sheet-navy-redbike-lined.png", "cc-ps1-mount-sheet-navy.png": "assets/cc-ps1-mount-sheet-navy.png", "cc-ps1-mount-sheet-redbike-lined.png": "assets/cc-ps1-mount-sheet-redbike-lined.png", "cc-ps1-mount-sheet.png": "assets/cc-ps1-mount-sheet.png", "cc-ps1-music-city.mp3": "assets/cc-ps1-music-city.mp3", "cc-ps1-music-desert.mp3": "assets/cc-ps1-music-desert.mp3", "cc-ps1-music-ending.mp3": "assets/cc-ps1-music-ending.mp3", "cc-ps1-music-jungle.mp3": "assets/cc-ps1-music-jungle.mp3", "cc-ps1-panther-float-navy-v3.png": "assets/cc-ps1-panther-float-navy-v3.png", "cc-ps1-panther-float-navy.png": "assets/cc-ps1-panther-float-navy.png", "cc-ps1-panther-float-navy.webp": "assets/cc-ps1-panther-float-navy.webp", "cc-ps1-panther-float-v2.png": "assets/cc-ps1-panther-float-v2.png", "cc-ps1-panther-float.png": "assets/cc-ps1-panther-float.png", "cc-ps1-panther-float.webp": "assets/cc-ps1-panther-float.webp", "cc-ps1-panther-jump-navy-v3.png": "assets/cc-ps1-panther-jump-navy-v3.png", "cc-ps1-panther-jump-navy.png": "assets/cc-ps1-panther-jump-navy.png", "cc-ps1-panther-jump-navy.webp": "assets/cc-ps1-panther-jump-navy.webp", "cc-ps1-panther-jump-v2.png": "assets/cc-ps1-panther-jump-v2.png", "cc-ps1-panther-jump.png": "assets/cc-ps1-panther-jump.png", "cc-ps1-panther-jump.webp": "assets/cc-ps1-panther-jump.webp", "cc-ps1-panther-mount-navy-v3.png": "assets/cc-ps1-panther-mount-navy-v3.png", "cc-ps1-panther-mount-navy.png": "assets/cc-ps1-panther-mount-navy.png", "cc-ps1-panther-mount-navy.webp": "assets/cc-ps1-panther-mount-navy.webp", "cc-ps1-panther-mount-v2.png": "assets/cc-ps1-panther-mount-v2.png", "cc-ps1-panther-mount.png": "assets/cc-ps1-panther-mount.png", "cc-ps1-panther-mount.webp": "assets/cc-ps1-panther-mount.webp", "cc-ps1-panther-stroke-navy-v3.png": "assets/cc-ps1-panther-stroke-navy-v3.png", "cc-ps1-panther-stroke-navy.png": "assets/cc-ps1-panther-stroke-navy.png", "cc-ps1-panther-stroke-navy.webp": "assets/cc-ps1-panther-stroke-navy.webp", "cc-ps1-panther-stroke-v2.png": "assets/cc-ps1-panther-stroke-v2.png", "cc-ps1-panther-stroke.png": "assets/cc-ps1-panther-stroke.png", "cc-ps1-panther-stroke.webp": "assets/cc-ps1-panther-stroke.webp", "cc-ps1-panther-walk-navy-v3.png": "assets/cc-ps1-panther-walk-navy-v3.png", "cc-ps1-panther-walk-navy.png": "assets/cc-ps1-panther-walk-navy.png", "cc-ps1-panther-walk-navy.webp": "assets/cc-ps1-panther-walk-navy.webp", "cc-ps1-panther-walk-v2.png": "assets/cc-ps1-panther-walk-v2.png", "cc-ps1-panther-walk.png": "assets/cc-ps1-panther-walk.png", "cc-ps1-panther-walk.webp": "assets/cc-ps1-panther-walk.webp", "cc-ps1-panther.webp": "assets/cc-ps1-panther.webp", "cc-ps1-ride-sheet-lined.png": "assets/cc-ps1-ride-sheet-lined.png", "cc-ps1-ride-sheet-navy-lined.png": "assets/cc-ps1-ride-sheet-navy-lined.png", "cc-ps1-ride-sheet-navy.png": "assets/cc-ps1-ride-sheet-navy.png", "cc-ps1-ride-sheet.png": "assets/cc-ps1-ride-sheet.png", "cc-ps1-rock-slide-navy.png": "assets/cc-ps1-rock-slide-navy.png", "cc-ps1-rock-slide-v2-sheet-navy.png": "assets/cc-ps1-rock-slide-v2-sheet-navy.png", "cc-ps1-rock-slide-v2-sheet.png": "assets/cc-ps1-rock-slide-v2-sheet.png", "cc-ps1-rock-slide-v2-standup-sheet-navy.png": "assets/cc-ps1-rock-slide-v2-standup-sheet-navy.png", "cc-ps1-rock-slide-v2-standup-sheet.png": "assets/cc-ps1-rock-slide-v2-standup-sheet.png", "cc-ps1-rock-slide.png": "assets/cc-ps1-rock-slide.png", "cc-ps1-scorpion.webp": "assets/cc-ps1-scorpion.webp", "cc-ps1-sewer-door-closed.png": "assets/cc-ps1-sewer-door-closed.png", "cc-ps1-sewer-door-closed.webp": "assets/cc-ps1-sewer-door-closed.webp", "cc-ps1-sewer-door-open.png": "assets/cc-ps1-sewer-door-open.png", "cc-ps1-sewer-door-open.webp": "assets/cc-ps1-sewer-door-open.webp", "cc-ps1-sfx-cheetah.mp3": "assets/cc-ps1-sfx-cheetah.mp3", "cc-ps1-sfx-chocolate-powerup.mp3": "assets/cc-ps1-sfx-chocolate-powerup.mp3", "cc-ps1-sfx-coffee-sip.mp3": "assets/cc-ps1-sfx-coffee-sip.mp3", "cc-ps1-sfx-death.mp3": "assets/cc-ps1-sfx-death.mp3", "cc-ps1-sfx-dirtbike.mp3": "assets/cc-ps1-sfx-dirtbike.mp3", "cc-ps1-sfx-dog-growl.mp3": "assets/cc-ps1-sfx-dog-growl.mp3", "cc-ps1-sfx-headbutt.mp3": "assets/cc-ps1-sfx-headbutt.mp3", "cc-ps1-sfx-jump.mp3": "assets/cc-ps1-sfx-jump.mp3", "cc-ps1-sfx-powerup-loss.mp3": "assets/cc-ps1-sfx-powerup-loss.mp3", "cc-ps1-sfx-remote-on.mp3": "assets/cc-ps1-sfx-remote-on.mp3", "cc-ps1-sfx-skate-jump.mp3": "assets/cc-ps1-sfx-skate-jump.mp3", "cc-ps1-sfx-skate-land.mp3": "assets/cc-ps1-sfx-skate-land.mp3", "cc-ps1-sfx-skate-roll.mp3": "assets/cc-ps1-sfx-skate-roll.mp3", "cc-ps1-sfx-stomp.mp3": "assets/cc-ps1-sfx-stomp.mp3", "cc-ps1-sfx-tv-off.mp3": "assets/cc-ps1-sfx-tv-off.mp3", "cc-ps1-sfx-tv-static.mp3": "assets/cc-ps1-sfx-tv-static.mp3", "cc-ps1-ship-clouds.png": "assets/cc-ps1-ship-clouds.png", "cc-ps1-ship-clouds.webp": "assets/cc-ps1-ship-clouds.webp", "cc-ps1-sky-ship.png": "assets/cc-ps1-sky-ship.png", "cc-ps1-sky-ship.webp": "assets/cc-ps1-sky-ship.webp", "cc-ps1-stone-head.webp": "assets/cc-ps1-stone-head.webp", "cc-ps1-swim-entry-sheet-navy.png": "assets/cc-ps1-swim-entry-sheet-navy.png", "cc-ps1-swim-entry-sheet.png": "assets/cc-ps1-swim-entry-sheet.png", "cc-ps1-swim-float-navy.png": "assets/cc-ps1-swim-float-navy.png", "cc-ps1-swim-float-navy.webp": "assets/cc-ps1-swim-float-navy.webp", "cc-ps1-swim-float.png": "assets/cc-ps1-swim-float.png", "cc-ps1-swim-float.webp": "assets/cc-ps1-swim-float.webp", "cc-ps1-swim-loop-sheet-navy.png": "assets/cc-ps1-swim-loop-sheet-navy.png", "cc-ps1-swim-loop-sheet.png": "assets/cc-ps1-swim-loop-sheet.png", "cc-ps1-swim-stroke-navy.png": "assets/cc-ps1-swim-stroke-navy.png", "cc-ps1-swim-stroke-navy.webp": "assets/cc-ps1-swim-stroke-navy.webp", "cc-ps1-swim-stroke.png": "assets/cc-ps1-swim-stroke.png", "cc-ps1-swim-stroke.webp": "assets/cc-ps1-swim-stroke.webp", "cc-ps1-temple-cobra-sheet-half.png": "assets/cc-ps1-temple-cobra-sheet-half.png", "cc-ps1-temple-cobra-sheet.png": "assets/cc-ps1-temple-cobra-sheet.png", "cc-ps1-temple-portal-v1.mp3": "assets/cc-ps1-temple-portal-v1.mp3", "cc-ps1-treasure-chest.webp": "assets/cc-ps1-treasure-chest.webp", "cc-ps1-vine-climb-sheet-navy.png": "assets/cc-ps1-vine-climb-sheet-navy.png", "cc-ps1-vine-climb-sheet.png": "assets/cc-ps1-vine-climb-sheet.png", "cc-ps1-walk-sheet-navy.webp": "assets/cc-ps1-walk-sheet-navy.webp", "cc-ps1-walk-sheet.webp": "assets/cc-ps1-walk-sheet.webp", "desert-safety-block.png": "assets/desert-safety-block.png", "int-ankh-block-dark-idle.png": "assets/int-ankh-block-dark-idle.png", "int-ankh-block-glow-on-sheet.png": "assets/int-ankh-block-glow-on-sheet.png", "int-ankh-block-lit-idle-sheet.png": "assets/int-ankh-block-lit-idle-sheet.png", "int-ankh-block-lit.png": "assets/int-ankh-block-lit.png", "int-gold-button2-idle-glow-sheet.png": "assets/int-gold-button2-idle-glow-sheet.png", "int-gold-button2-press-sheet.png": "assets/int-gold-button2-press-sheet.png", "int-gold-button2-pressed-idle-sheet.png": "assets/int-gold-button2-pressed-idle-sheet.png", "int-gold-button2-pressed.png": "assets/int-gold-button2-pressed.png", "int-gold-button2-up.png": "assets/int-gold-button2-up.png", "oasis-pointer-cursor-sheet.webp": "assets/oasis-pointer-cursor-sheet.webp", "oasis6-band-far-tile.png": "assets/oasis6-band-far-tile.png", "oasis6-band-mid1-tile.png": "assets/oasis6-band-mid1-tile.png", "oasis6-band-mid2-tile.png": "assets/oasis6-band-mid2-tile.png", "oasis6-deco-00.png": "assets/oasis6-deco-00.png", "oasis6-deco-01.png": "assets/oasis6-deco-01.png", "oasis6-deco-02.png": "assets/oasis6-deco-02.png", "oasis6-deco-03.png": "assets/oasis6-deco-03.png", "oasis6-deco-04.png": "assets/oasis6-deco-04.png", "oasis6-deco-05.png": "assets/oasis6-deco-05.png", "oasis6-deco-06.png": "assets/oasis6-deco-06.png", "oasis6-deco-07.png": "assets/oasis6-deco-07.png", "oasis6-deco-08.png": "assets/oasis6-deco-08.png", "oasis6-deco-09.png": "assets/oasis6-deco-09.png", "oasis6-deco-10.png": "assets/oasis6-deco-10.png", "oasis6-deco-11.png": "assets/oasis6-deco-11.png", "oasis6-deco-12.png": "assets/oasis6-deco-12.png", "oasis6-deco-13.png": "assets/oasis6-deco-13.png", "oasis6-deco-14.png": "assets/oasis6-deco-14.png", "oasis6-deco-15.png": "assets/oasis6-deco-15.png", "oasis6-deco-16.png": "assets/oasis6-deco-16.png", "oasis6-deco-17.png": "assets/oasis6-deco-17.png", "oasis6-deco-18.png": "assets/oasis6-deco-18.png", "oasis6-fg-00.png": "assets/oasis6-fg-00.png", "oasis6-fg-01.png": "assets/oasis6-fg-01.png", "oasis6-fg-02.png": "assets/oasis6-fg-02.png", "oasis6-fg-03.png": "assets/oasis6-fg-03.png", "oasis6-fg-04.png": "assets/oasis6-fg-04.png", "oasis6-fg-05.png": "assets/oasis6-fg-05.png", "oasis6-fg-06.png": "assets/oasis6-fg-06.png", "oasis6-fg-07.png": "assets/oasis6-fg-07.png", "oasis6-fg-08.png": "assets/oasis6-fg-08.png", "oasis6-fg-09.png": "assets/oasis6-fg-09.png", "oasis6-fg-10.png": "assets/oasis6-fg-10.png", "oasis6-fg-11.png": "assets/oasis6-fg-11.png", "oasis6-fg-12.png": "assets/oasis6-fg-12.png", "oasis6-fg-13.png": "assets/oasis6-fg-13.png", "oasis6-fg-14.png": "assets/oasis6-fg-14.png", "oasis6-fg-15.png": "assets/oasis6-fg-15.png", "oasis6-fg-16.png": "assets/oasis6-fg-16.png", "oasis6-fg-17.png": "assets/oasis6-fg-17.png", "oasis6-fg-18.png": "assets/oasis6-fg-18.png", "oasis6-pieces.json": "assets/oasis6-pieces.json", "oasis6-profile.json": "assets/oasis6-profile.json", "oasis6-water-jump2-0.png": "assets/oasis6-water-jump2-0.png", "oasis6-water-jump2-1.png": "assets/oasis6-water-jump2-1.png", "oasis6-water-jump2-2.png": "assets/oasis6-water-jump2-2.png", "oasis6-water-jump2-3.png": "assets/oasis6-water-jump2-3.png", "oasis6-water-jump2-4.png": "assets/oasis6-water-jump2-4.png", "oasis6-water-jump2-5.png": "assets/oasis6-water-jump2-5.png", "oasis6-water-jump3-0.png": "assets/oasis6-water-jump3-0.png", "oasis6-water-jump3-1.png": "assets/oasis6-water-jump3-1.png", "oasis6-water-jump3-2.png": "assets/oasis6-water-jump3-2.png", "oasis6-water-jump3-3.png": "assets/oasis6-water-jump3-3.png", "oasis6-water-jump3-4.png": "assets/oasis6-water-jump3-4.png", "oasis6-water-jump3-5.png": "assets/oasis6-water-jump3-5.png", "oasis6-waterfall-0.png": "assets/oasis6-waterfall-0.png", "oasis6-waterfall-1.png": "assets/oasis6-waterfall-1.png", "oasis6-waterfall-2.png": "assets/oasis6-waterfall-2.png", "oasis6-waterfall-3.png": "assets/oasis6-waterfall-3.png", "oasis6-waterfall-4.png": "assets/oasis6-waterfall-4.png", "oasis6-waterfall-5.png": "assets/oasis6-waterfall-5.png", "oasis7-bg-far.png": "assets/oasis7-bg-far.png", "oasis7-bg-mid.png": "assets/oasis7-bg-mid.png", "oasis7-deco-00.png": "assets/oasis7-deco-00.png", "oasis7-deco-01.png": "assets/oasis7-deco-01.png", "oasis7-deco-02.png": "assets/oasis7-deco-02.png", "oasis7-fg-00.png": "assets/oasis7-fg-00.png", "oasis7-fg-01.png": "assets/oasis7-fg-01.png", "oasis7-fg-02.png": "assets/oasis7-fg-02.png", "oasis7-fg-03.png": "assets/oasis7-fg-03.png", "oasis7-fg-04.png": "assets/oasis7-fg-04.png", "oasis7-fg-05.png": "assets/oasis7-fg-05.png", "oasis7-fg-06.png": "assets/oasis7-fg-06.png", "oasis7-fg-07.png": "assets/oasis7-fg-07.png", "oasis7-fg-08.png": "assets/oasis7-fg-08.png", "oasis7-fg-09.png": "assets/oasis7-fg-09.png", "oasis7-fg-10.png": "assets/oasis7-fg-10.png", "oasis7-fg-11.png": "assets/oasis7-fg-11.png", "oasis7-fg-12.png": "assets/oasis7-fg-12.png", "oasis7-fg-13.png": "assets/oasis7-fg-13.png", "oasis7-fg-14.png": "assets/oasis7-fg-14.png", "oasis7-fg-15.png": "assets/oasis7-fg-15.png", "oasis7-fg-16.png": "assets/oasis7-fg-16.png", "oasis7-profile.json": "assets/oasis7-profile.json", "oasis7-ramp-chevrons-jump1.png": "assets/oasis7-ramp-chevrons-jump1.png", "oasis7-ramp-chevrons-jump2.png": "assets/oasis7-ramp-chevrons-jump2.png", "oasis7-ramp-chevrons-jump3.png": "assets/oasis7-ramp-chevrons-jump3.png", "oasis7-ramp-chevrons-stepdown.png": "assets/oasis7-ramp-chevrons-stepdown.png", "oasis7-ramp-chevrons-stepup.png": "assets/oasis7-ramp-chevrons-stepup.png", "oasis7-water-jump1-0.png": "assets/oasis7-water-jump1-0.png", "oasis7-water-jump1-1.png": "assets/oasis7-water-jump1-1.png", "oasis7-water-jump1-2.png": "assets/oasis7-water-jump1-2.png", "oasis7-water-jump1-3.png": "assets/oasis7-water-jump1-3.png", "oasis7-water-jump1-4.png": "assets/oasis7-water-jump1-4.png", "oasis7-water-jump1-5.png": "assets/oasis7-water-jump1-5.png", "oasis7-water-jump2-0.png": "assets/oasis7-water-jump2-0.png", "oasis7-water-jump2-1.png": "assets/oasis7-water-jump2-1.png", "oasis7-water-jump2-2.png": "assets/oasis7-water-jump2-2.png", "oasis7-water-jump2-3.png": "assets/oasis7-water-jump2-3.png", "oasis7-water-jump2-4.png": "assets/oasis7-water-jump2-4.png", "oasis7-water-jump2-5.png": "assets/oasis7-water-jump2-5.png", "oasis7-water-jump3-0.png": "assets/oasis7-water-jump3-0.png", "oasis7-water-jump3-1.png": "assets/oasis7-water-jump3-1.png", "oasis7-water-jump3-2.png": "assets/oasis7-water-jump3-2.png", "oasis7-water-jump3-3.png": "assets/oasis7-water-jump3-3.png", "oasis7-water-jump3-4.png": "assets/oasis7-water-jump3-4.png", "oasis7-water-jump3-5.png": "assets/oasis7-water-jump3-5.png", "oasis7-water-stepdown-0.png": "assets/oasis7-water-stepdown-0.png", "oasis7-water-stepdown-1.png": "assets/oasis7-water-stepdown-1.png", "oasis7-water-stepdown-2.png": "assets/oasis7-water-stepdown-2.png", "oasis7-water-stepdown-3.png": "assets/oasis7-water-stepdown-3.png", "oasis7-water-stepdown-4.png": "assets/oasis7-water-stepdown-4.png", "oasis7-water-stepdown-5.png": "assets/oasis7-water-stepdown-5.png", "oasis7-water-stepup-0.png": "assets/oasis7-water-stepup-0.png", "oasis7-water-stepup-1.png": "assets/oasis7-water-stepup-1.png", "oasis7-water-stepup-2.png": "assets/oasis7-water-stepup-2.png", "oasis7-water-stepup-3.png": "assets/oasis7-water-stepup-3.png", "oasis7-water-stepup-4.png": "assets/oasis7-water-stepup-4.png", "oasis7-water-stepup-5.png": "assets/oasis7-water-stepup-5.png", "oasis7-waterfall-0.png": "assets/oasis7-waterfall-0.png", "oasis7-waterfall-1.png": "assets/oasis7-waterfall-1.png", "oasis7-waterfall-2.png": "assets/oasis7-waterfall-2.png", "oasis7-waterfall-3.png": "assets/oasis7-waterfall-3.png", "oasis7-waterfall-4.png": "assets/oasis7-waterfall-4.png", "oasis7-waterfall-5.png": "assets/oasis7-waterfall-5.png"}
+</script>
 
-    <header class="ccps1-top">
-      <div class="ccps1-brand__text">Confessor Co</div>
-      <h1 class="ccps1-title">CHOOSE YOUR CHARACTER</h1>
-    </header>
+  <div
+    class="ccps1-desert"
+    aria-hidden="true"
+    style="--ccps1-desert-url: url('assets/cc-ps1-desert-bg.webp');"
+  ></div>
+  <div class="ccps1-underfill" aria-hidden="true"></div>
+  <div class="ccps1-crt" aria-hidden="true"></div>
 
-    <div class="ccps1-slots" role="group" aria-label="Character select">
-      <button type="button" class="ccps1-slot is-on" data-ccps1-pick="a" aria-pressed="true">
-        <img src="assets/cc-ps1-a-front.webp" width="160" height="220" alt="Navy tee character">
-        <span>NAVY</span>
-      </button>
-      <button type="button" class="ccps1-slot" data-ccps1-pick="b" aria-pressed="false">
-        <img src="assets/cc-ps1-b-front.webp" width="160" height="220" alt="White tee character">
-        <span>WHITE</span>
-      </button>
+  <header class="ccps1-top">
+    <a class="ccps1-brand" href="#" aria-label="Confessor Co">
+      
+        <img
+          class="ccps1-brand__img"
+          src="assets/CC_logo_3.png"
+          alt="Confessor Co"
+          width="240"
+          height="96"
+          decoding="async"
+          fetchpriority="high"
+        >
+      
+    </a>
+    <h1 class="ccps1-title">CHOOSE YOUR CHARACTER</h1>
+    <div class="ccps1-prompts" aria-hidden="true">
+      <span><i class="ccps1-x">X</i> SELECT</span>
+      <span><i class="ccps1-o">O</i> BACK</span>
+    </div>
+  </header>
+
+  <div class="ccps1-stage">
+    <aside class="ccps1-left" aria-label="Select a tee">
+      <div class="ccps1-pick-wrap">
+        <button
+          type="button"
+          class="ccps1-slot is-on"
+          data-ccps1-pick="a"
+          aria-pressed="true"
+          aria-label="THE ARTIST, NAVY tee"
+          data-name="THE ARTIST"
+          data-strength="55"
+          data-speed="90"
+          data-skill="70"
+          data-creativity="100"
+          data-front="assets/cc-ps1-a-front.webp"
+          data-back="assets/cc-ps1-a-back.webp"
+          data-portrait="assets/cc-ps1-a-portrait.webp"
+          data-url=""
+          data-glb="assets/cc-ps1-character-a.glb"
+        >
+          <img src="assets/cc-ps1-a-portrait.webp" width="120" height="120" alt="" decoding="async">
+          <span class="ccps1-slot__shine" aria-hidden="true"></span>
+        </button>
+        <span class="ccps1-slot-color">NAVY</span>
+      </div>
+      <div class="ccps1-pick-wrap">
+        <button
+          type="button"
+          class="ccps1-slot"
+          data-ccps1-pick="b"
+          aria-pressed="false"
+          aria-label="THE ARTIST, WHITE tee"
+          data-name="THE ARTIST"
+          data-strength="95"
+          data-speed="60"
+          data-skill="100"
+          data-creativity="75"
+          data-front="assets/cc-ps1-b-front.webp"
+          data-back="assets/cc-ps1-b-back.webp"
+          data-portrait="assets/cc-ps1-b-portrait.webp"
+          data-url=""
+          data-glb="assets/cc-ps1-character-b.glb"
+        >
+          <img src="assets/cc-ps1-b-portrait.webp" width="120" height="120" alt="" decoding="async" loading="lazy">
+          <span class="ccps1-slot__shine" aria-hidden="true"></span>
+        </button>
+        <span class="ccps1-slot-color">WHITE</span>
+      </div>
+      <ul class="ccps1-stats" data-ccps1-stats aria-label="Character stats">
+        <li data-stat="strength"><span>STRENGTH</span><b data-ccps1-bar style="--pct:55"><i></i></b></li>
+        <li data-stat="speed"><span>SPEED</span><b data-ccps1-bar style="--pct:90"><i></i></b></li>
+        <li data-stat="skill"><span>SKILL</span><b data-ccps1-bar style="--pct:70"><i></i></b></li>
+        <li data-stat="creativity"><span>CREATIVITY</span><b data-ccps1-bar style="--pct:100"><i></i></b></li>
+      </ul>
+    </aside>
+
+    <div class="ccps1-center">
+      <div class="ccps1-globe" aria-hidden="true">
+        <svg viewBox="0 0 120 120" width="120" height="120">
+          <ellipse cx="60" cy="60" rx="52" ry="28" fill="none" stroke="#9aa3ad" stroke-width="1.2"/>
+          <ellipse cx="60" cy="60" rx="28" ry="52" fill="none" stroke="#9aa3ad" stroke-width="1.2"/>
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#9aa3ad" stroke-width="1.4"/>
+          <path d="M12 60h96M60 12v96" stroke="#9aa3ad" stroke-width="1"/>
+        </svg>
+        <span>CONFESSOR CO SIGNATURE TEE</span>
+      </div>
+
+      <div class="ccps1-viewer" data-ccps1-viewer>
+        <canvas class="ccps1-canvas" data-ccps1-canvas width="320" height="480" aria-hidden="true"></canvas>
+        <div class="ccps1-spin" data-ccps1-spin style="transform: rotateY(0deg)">
+          <img class="ccps1-face ccps1-face--front" data-ccps1-face="front" src="assets/cc-ps1-a-front.webp" width="160" height="455" alt="Tee front" decoding="async" fetchpriority="high" draggable="false">
+          <img class="ccps1-face ccps1-face--back" data-ccps1-face="back" src="assets/cc-ps1-a-back.webp" width="160" height="428" alt="Tee back" decoding="async" draggable="false">
+        </div>
+        <div class="ccps1-brackets" aria-hidden="true"></div>
+        <div class="ccps1-platform" aria-hidden="true"></div>
+      </div>
+
+      <p class="ccps1-hint" data-ccps1-hint>
+        <span class="ccps1-hint__arrows" aria-hidden="true">
+          <svg viewBox="0 0 48 12" width="48" height="12" focusable="false">
+            <path d="M10 6H2M4.5 2.5 1 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
+            <path d="M38 6h8M43.5 2.5 47 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
+          </svg>
+        </span>
+        <span class="ccps1-hint__text">DRAG TO ROTATE</span>
+      </p>
+
+      <div class="ccps1-cta">
+        <p class="ccps1-price">$34</p>
+        <div class="ccps1-under">
+          <p class="ccps1-product-name" style="margin:0;max-width:100%;text-align:center;overflow-wrap:break-word;"><span style="display:block;">Support the journey</span><span style="display:block;margin-top:5px;font-size:0.9em;">Grab yourself one of our signature Confessor Co. tees. 100% organic cotton and true size.</span></p>
+          <div class="ccps1-sizes ccps1-colors" role="group" aria-label="Color">
+            <span class="ccps1-sizes__label">COLOR</span>
+            <div class="ccps1-sizes__row">
+              <button type="button" class="ccps1-size ccps1-color is-on" data-ccps1-color="navy" aria-pressed="true"><i class="ccps1-swatch ccps1-swatch--navy" aria-hidden="true"></i>NAVY</button>
+              <button type="button" class="ccps1-size ccps1-color" data-ccps1-color="white" aria-pressed="false"><i class="ccps1-swatch ccps1-swatch--white" aria-hidden="true"></i>WHITE</button>
+            </div>
+          </div>
+          <div class="ccps1-sizes" role="group" aria-label="Size">
+            <span class="ccps1-sizes__label">SIZE</span>
+            <div class="ccps1-sizes__row">
+                <button
+                  type="button"
+                  class="ccps1-size is-on"
+                  data-ccps1-size="S"
+                  aria-pressed="true"
+                >S</button>
+              
+                <button
+                  type="button"
+                  class="ccps1-size"
+                  data-ccps1-size="M"
+                  aria-pressed="false"
+                >M</button>
+              
+                <button
+                  type="button"
+                  class="ccps1-size"
+                  data-ccps1-size="L"
+                  aria-pressed="false"
+                >L</button>
+              
+                <button
+                  type="button"
+                  class="ccps1-size"
+                  data-ccps1-size="XL"
+                  aria-pressed="false"
+                >XL</button>
+              
+            </div>
+          </div>
+          <button
+            type="button"
+            class="ccps1-buy"
+            data-ccps1-buy
+            data-a=""
+            data-b=""
+          >BUY</button>
+          <p class="ccps1-status" data-ccps1-status aria-live="polite"></p>
+        </div>
+      </div>
     </div>
 
-    <p class="ccps1-note">
-      Static demo only. No store login, no real discount codes.
-    </p>
-  </main>
-
-  <script>
-    (() => {
-      const root = document.getElementById('demo-root');
-      root.querySelectorAll('.ccps1-slot').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          root.querySelectorAll('.ccps1-slot').forEach((b) => {
-            b.classList.toggle('is-on', b === btn);
-            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-          });
-        });
-      });
-      const s = document.createElement('script');
-      s.src = 'assets/cc-ps1-game.js?v=6356c3a971ed96727c6f2f3638a3647de8dd9538';
-      s.onload = () => {
-        if (window.CcPs1Game) window.CcPs1Game.create(root);
-      };
-      document.body.appendChild(s);
-    })();
-  </script>
+    <aside class="ccps1-right">
+      <a class="ccps1-backlink" href="#">O BACK</a>
+    </aside>
+  </div>
+</section>
+  <script src="assets/cc-ps1-landing.js"></script>
 </body>
 </html>

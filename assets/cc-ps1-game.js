@@ -1,10 +1,8 @@
-/* Confessor Co PS1 demo. Standalone static build. No Shopify, no APIs, no real discount codes. */
 /**
  * Confessor Co PS1 character-select side-scroller (ADVANCED).
- * No secrets or discount codes live here. API_BASE comes from the page.
- *
- * Desert v37 + Jungle v38 stage 2. Draft-only.
- * Rewards: round1=15%, round2=10%, round3+=5%.
+ * Static demo. No store connection, no store API, no discount codes.
+ * The page leaves the game API empty, so offer status stays on this page.
+ * Rewards shown in the win panel follow tokens collected (5% each, up to 15%).
  */
 (() => {
   // ~2x prior scale (Excitebike-readable rider + world)
@@ -20522,22 +20520,15 @@ function makeDesertRng(seed) {
       return state.audio;
     }
 
+
     function fetchGameAudio(url) {
       let resolved;
-      try {
-        resolved = new URL(url, location.href);
-      } catch (_) {
-        return Promise.reject(new Error('audio url'));
-      }
+      try { resolved = new URL(url, location.href); }
+      catch (_) { return Promise.reject(new Error('audio url')); }
       const path = resolved.pathname || '';
       const at = path.lastIndexOf('/assets/');
       const name = at >= 0 ? path.slice(at + '/assets/'.length) : '';
-      if (
-        resolved.origin !== location.origin ||
-        !name ||
-        name.indexOf('/') >= 0 ||
-        !name.endsWith('.mp3')
-      ) {
+      if (resolved.origin !== location.origin || !name || name.indexOf('/') >= 0 || !name.endsWith('.mp3')) {
         return Promise.reject(new Error('audio url'));
       }
       return window.fetch(resolved.href);
