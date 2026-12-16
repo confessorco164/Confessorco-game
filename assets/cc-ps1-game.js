@@ -3856,19 +3856,50 @@ function makeDesertRng(seed) {
       if (typeof stepCityChocolate === 'function') stepCityChocolate(dt);
       const step = Math.min(2, dt / 16.67);
       rebindTempleSnakes();
-      (state.templeSnakes || []).forEach((c) => {
+      const snakes = state.templeSnakes || [];
+      for (let si = snakes.length - 1; si >= 0; si--) {
+        const c = snakes[si];
+        // Drawn cell is 72×60, hung 30px left of the anchor, feet on the floor.
+        const box = { x: c.x - 30, y: (c.dead && c.y != null ? c.y : floor - 60), w: 72, h: 60 };
+        if (c.dead) {
+          c.vy = (c.vy || 0) + GRAV * 1.05 * step;
+          c.y = box.y + c.vy * step;
+          c.flip = (c.flip || 0) + dt * 0.025;
+          if (c.y > floor + 420) snakes.splice(si, 1);
+          continue;
+        }
         c.t += dt;
         c.x += c.dir * 0.9 * step;
         if (c.x < c.left) { c.x = c.left; c.dir = 1; }
         if (c.x > c.right) { c.x = c.right; c.dir = -1; }
         c.x = Math.round(c.x);
+        box.x = c.x - 30;
         const near = p && Math.abs(p.x + p.w * 0.5 - c.x) < 36 && Math.abs(p.y + p.h - floor) < 20;
         if (c.mode !== 'attack' && near) { c.mode = 'attack'; c.t = 0; }
         if (c.mode === 'attack' && c.t > 520) { c.mode = 'idle'; c.t = 0; }
+        if (p && aabb(p, box) && (typeof enemiesHarm !== 'function' || enemiesHarm())) {
+          const feet = p.y + p.h;
+          const prevFeet = prevY == null ? feet : prevY + p.h;
+          const fromAbove = prevFeet <= box.y + 14;
+          const descending = p.vy > 0.2 || (fromAbove && p._stompVy != null && p._stompVy > 0.2);
+          if (fromAbove && descending) {
+            p.vy = JUMP * 0.62;
+            p.onGround = false;
+            p._stompVy = 0;
+            c.dead = true;
+            c.vy = -3.2;
+            c.y = box.y;
+            c.flip = 0;
+            c.mode = 'idle';
+            pushInput('stomp');
+            playSfx('stomp');
+            continue;
+          }
+        }
         if (c.mode === 'attack' && near && p && typeof enemiesHarm === 'function' && enemiesHarm() && c.t > 90 && c.t < 280) {
           loseTry('cobra');
         }
-      });
+      }
     }
 
     function drawTempleSnakes() {
@@ -3881,23 +3912,29 @@ function makeDesertRng(seed) {
         const frames = c.mode === 'attack' ? [2, 3, 4, 5] : [0, 1, 5];
         const cuts = c.mode === 'attack' ? [0, 90, 230, 320] : [0, 300, 600];
         let i = 0;
-        if (c.mode === 'attack') {
+        if (c.dead) i = 0;
+        else if (c.mode === 'attack') {
           for (let k = 0; k < cuts.length; k++) if (c.t >= cuts[k]) i = k;
         } else i = Math.floor(c.t / 300) % 3;
         const fi = frames[Math.min(frames.length - 1, i)];
         const pivot = Math.round(c.x - (state.camsX || 0));
-        const sy = Math.round(DESERT_INTERIOR.floorY - cellH);
+        const sy = Math.round(c.dead && c.y != null ? c.y : DESERT_INTERIOR.floorY - cellH);
         const dx = pivot - pivotX;
-        c.drawFacing = c.dir < 0 ? -1 : 1;
+        c.drawFacing = c.dead ? 1 : c.dir < 0 ? -1 : 1;
+        ctx.save();
         ctx.imageSmoothingEnabled = false;
+        if (c.dead && c.flip) {
+          ctx.translate(dx + cellW * 0.5, sy + cellH * 0.5);
+          ctx.rotate(Math.min(2.4, c.flip));
+          ctx.translate(-(dx + cellW * 0.5), -(sy + cellH * 0.5));
+        }
         // The sheet faces right. Mirror on whole pixels when heading left. Size stays 1:1.
-        if (c.dir < 0) {
-          ctx.save();
+        if (!c.dead && c.dir < 0) {
           ctx.translate(dx + cellW, sy);
           ctx.scale(-1, 1);
           ctx.drawImage(img, fi * cellW, 0, cellW, cellH, 0, 0, cellW, cellH);
-          ctx.restore();
         } else ctx.drawImage(img, fi * cellW, 0, cellW, cellH, dx, sy, cellW, cellH);
+        ctx.restore();
       });
     }
 

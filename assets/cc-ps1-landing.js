@@ -180,7 +180,7 @@
     document.head.appendChild(s);
   } else runIntro();
   const game = document.createElement('script');
-  game.src = 'assets/cc-ps1-game.js?v=dccc5fc59f3f17c5';
+  game.src = 'assets/cc-ps1-game.js?v=f30ad36c08462947';
   game.onload = () => { if (window.CcPs1Game) window.CcPs1Game.create(root); };
   document.body.appendChild(game);
 })();
